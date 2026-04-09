@@ -20,7 +20,11 @@ import {
   saveAssetMetadata,
   verifyPaymentAndUnlock,
   createVaultFolder,
-  updateVaultFolder
+  updateVaultFolder,
+  updateAsset,
+  deleteAsset,
+  updateFolderName,
+  deleteVaultFolder
 } from '../lib/db';
 import { uploadVaultFile, uploadProjectStem } from '../lib/storage';
 import { useRealtimeOrders } from '../hooks/useRealtimeOrders';
@@ -34,8 +38,10 @@ export default function DemoDashboard() {
   const { orders = [] } = useRealtimeOrders(user?.uid);
   const [vaultFolders, setVaultFolders] = useState([]);
   const [vaultAssets, setVaultAssets] = useState([]);
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get('tab') || 'vault';
+  const setActiveTab = (tab) => setSearchParams({ tab });
+  const [searchQuery, setSearchQuery] = useState('');
   const [drilldownFolderId, setDrilldownFolderId] = useState(null);
   const [expandedOrderId, setExpandedOrderId] = useState(null);
   const [vaultViewMode, setVaultViewMode] = useState('list'); // 'list' | 'grid'
@@ -65,6 +71,14 @@ export default function DemoDashboard() {
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [orderFormData, setOrderFormData] = useState({ referenceUrl: '', notes: '', selectedFiles: [] });
   const [folderMetadata, setFolderMetadata] = useState({ notes: '', referenceLinks: '' });
+  const [isCreatingFolder, setIsCreatingFolder] = useState(false);
+  const [newFolderName, setNewFolderName] = useState('');
+  const newFolderInputRef = useRef(null);
+
+  const [selectedItemId, setSelectedItemId] = useState(null);
+  const [itemType, setItemType] = useState(null); // 'folder' | 'asset'
+  const [isRenaming, setIsRenaming] = useState(false);
+  const [renameValue, setRenameValue] = useState('');
 
   // ─── Data Initialization ───────────────────────────────────
   const userMenuRef = useRef(null);
@@ -182,17 +196,79 @@ export default function DemoDashboard() {
     }
   };
 
-  const handleCreateFolder = async () => {
-    const name = prompt('ENTER_FOLDER_NAME:');
-    if (!name || !user) return;
-    try {
-      await createVaultFolder(user.uid, name);
-      const folders = await getVaultFolders(user.uid);
-      setVaultFolders(folders);
-    } catch (err) {
-      console.error('Folder creation failed:', err);
-    }
-  };
+   const handleCreateFolder = () => {
+     setIsCreatingFolder(true);
+     setNewFolderName('');
+     // Focus handled by useEffect
+   };
+
+   const commitNewFolder = async () => {
+     if (!newFolderName.trim() || !user) {
+        setIsCreatingFolder(false);
+        return;
+     }
+     try {
+       await createVaultFolder(user.uid, newFolderName.trim());
+       const folders = await getVaultFolders(user.uid);
+       setVaultFolders(folders);
+       setIsCreatingFolder(false);
+       setNewFolderName('');
+     } catch (err) {
+       console.error('Folder creation failed:', err);
+       setIsCreatingFolder(false);
+     }
+   };
+
+   useEffect(() => {
+     if (isCreatingFolder && newFolderInputRef.current) {
+        newFolderInputRef.current.focus();
+     }
+   }, [isCreatingFolder]);
+
+   const handleSelectItem = (id, type) => {
+     setSelectedItemId(id === selectedItemId ? null : id);
+     setItemType(type);
+     if (id !== selectedItemId) {
+       const item = type === 'folder' 
+         ? vaultFolders.find(f => f.id === id) 
+         : vaultAssets.find(a => a.id === id);
+       setRenameValue(item?.name || '');
+     }
+     setIsRenaming(false);
+   };
+
+   const handleRename = async () => {
+     if (!renameValue.trim() || !selectedItemId) return;
+     try {
+       if (itemType === 'folder') {
+         await updateFolderName(selectedItemId, renameValue.trim());
+         setVaultFolders(prev => prev.map(f => f.id === selectedItemId ? { ...f, name: renameValue.trim() } : f));
+       } else {
+         await updateAsset(selectedItemId, { name: renameValue.trim() });
+         setVaultAssets(prev => prev.map(a => a.id === selectedItemId ? { ...a, name: renameValue.trim() } : a));
+       }
+       setIsRenaming(false);
+     } catch (err) {
+       console.error('Rename failed:', err);
+     }
+   };
+
+   const handleDeleteItem = async () => {
+     if (!selectedItemId || !confirm('REALLY_DELETE_OBJECT?')) return;
+     try {
+       if (itemType === 'folder') {
+         await deleteVaultFolder(selectedItemId);
+         setVaultFolders(prev => prev.filter(f => f.id !== selectedItemId));
+         if (drilldownFolderId === selectedItemId) setDrilldownFolderId(null);
+       } else {
+         await deleteAsset(selectedItemId);
+         setVaultAssets(prev => prev.filter(a => a.id !== selectedItemId));
+       }
+       setSelectedItemId(null);
+     } catch (err) {
+       console.error('Delete failed:', err);
+     }
+   };
 
   const updateFolderNotes = async (field, value) => {
     if (!drilldownFolderId || drilldownFolderId === 'root') return;
@@ -272,7 +348,7 @@ export default function DemoDashboard() {
     <div className="flex h-screen bg-[#0A0A0A] text-white overflow-hidden selection:bg-[#EF4444]/30">
       
       {/* 1. VAULT_TASKBAR (LEFT SIDEBAR) */}
-      <aside className="w-[80px] hover:w-[280px] bg-[#0E0E0E] border-r border-white/5 flex flex-col transition-all duration-500 group/sidebar z-[110] relative">
+      <aside className="w-[80px] hover:w-[224px] bg-[#0E0E0E] border-r border-white/5 flex flex-col transition-all duration-[500ms] delay-[2000ms] hover:delay-[0ms] ease-[0.16,1,0.3,1] group/sidebar z-[110] relative">
          <div className="h-28 shrink-0 flex items-center justify-center border-b border-white/5 bg-[#111111]">
             <div className="w-10 h-10 rounded-sm bg-[#EF4444]/10 border border-[#EF4444]/20 flex items-center justify-center text-[#EF4444]">
                <Folder size={18} />
@@ -280,7 +356,7 @@ export default function DemoDashboard() {
          </div>
          
          <div className="flex-1 overflow-y-auto custom-scrollbar py-6">
-            <div className="px-5 mb-6 text-[9px] font-black uppercase tracking-[0.3em] text-white/20 opacity-0 group-hover/sidebar:opacity-100 transition-opacity">
+            <div className="px-5 mb-6 text-[9px] font-black uppercase tracking-[0.3em] text-white/20 opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-[500ms] delay-[2000ms] group-hover/sidebar:delay-[0ms]">
                Vault_Storage
             </div>
             {(vaultFolders || []).map((f) => (
@@ -296,9 +372,9 @@ export default function DemoDashboard() {
               >
                  <Folder 
                    size={22} 
-                   className={`shrink-0 transition-transform ${drilldownFolderId === f.id ? 'text-[#EF4444]' : 'group-hover/item:scale-110'}`} 
+                   className={`shrink-0 transition-transform duration-[500ms] ${drilldownFolderId === f.id ? 'text-[#EF4444]' : 'group-hover/item:scale-110'}`} 
                  />
-                 <span className="text-[10px] font-black uppercase tracking-[0.3em] truncate opacity-0 group-hover/sidebar:opacity-100 transition-opacity whitespace-nowrap">
+                 <span className="text-[10px] font-black uppercase tracking-[0.3em] truncate opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-[500ms] delay-[2000ms] group-hover/sidebar:delay-[0ms] whitespace-nowrap">
                    {f.name}
                  </span>
                  {drilldownFolderId === f.id && (
@@ -307,24 +383,62 @@ export default function DemoDashboard() {
               </button>
             ))}
 
+            {isCreatingFolder && (
+              <div className="w-full flex items-center gap-6 px-7 py-5 bg-[#EF4444]/5 border-y border-[#EF4444]/10 relative group-hover/sidebar:animate-pulse">
+                 <Folder size={22} className="shrink-0 text-[#EF4444]" />
+                 <input 
+                   ref={newFolderInputRef}
+                   type="text"
+                   value={newFolderName}
+                   onChange={(e) => setNewFolderName(e.target.value)}
+                   onKeyDown={(e) => {
+                      if (e.key === 'Enter') commitNewFolder();
+                      if (e.key === 'Escape') setIsCreatingFolder(false);
+                   }}
+                   onBlur={commitNewFolder}
+                   placeholder="TYPE_NAME..."
+                   className="bg-transparent border-none text-[10px] font-black uppercase tracking-[0.3em] text-white focus:outline-none w-full opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-[500ms] delay-[2000ms] group-hover/sidebar:delay-[0ms] placeholder:text-white/10"
+                 />
+                 <div className="absolute left-0 w-[3px] h-8 bg-[#EF4444] rounded-r-full" />
+              </div>
+            )}
+
             <button 
               onClick={handleCreateFolder}
               className="w-full mt-4 flex items-center gap-6 px-7 py-5 text-white/10 hover:text-[#EF4444] group/add transition-colors border-t border-white/[0.02]"
             >
-               <Plus size={22} className="shrink-0 group-hover/add:rotate-90 transition-transform" />
-               <span className="text-[9px] font-black uppercase tracking-[0.3em] opacity-0 group-hover/sidebar:opacity-100 transition-opacity whitespace-nowrap">
+               <Plus size={22} className="shrink-0 group-hover/add:rotate-90 transition-transform duration-[500ms]" />
+               <span className="text-[9px] font-black uppercase tracking-[0.3em] opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-[500ms] delay-[2000ms] group-hover/sidebar:delay-[0ms] whitespace-nowrap">
                  Init_New_Folder
                </span>
             </button>
          </div>
 
-         <div className="p-6 border-t border-white/5 opacity-0 group-hover/sidebar:opacity-100 transition-opacity text-center">
-            <div className="p-4 bg-black rounded-sm border border-white/5 inline-block w-full">
-                <p className="text-[8px] font-black text-white/20 uppercase tracking-widest mb-2">Node_Status</p>
-                <div className="flex items-center justify-center gap-2">
-                   <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                   <span className="text-[9px] font-black uppercase tracking-widest">Connected</span>
-                </div>
+         <div className="mt-auto border-t border-white/5 bg-black/40 overflow-hidden">
+            {/* Reallocated Upload Signal */}
+            <div className="relative group/upload h-20 flex items-center transition-all cursor-pointer hover:bg-[#EF4444]/10">
+               <input type="file" multiple className="absolute inset-0 opacity-0 cursor-pointer z-10" onChange={handleFileUpload} disabled={isUploading} />
+               <div className="flex items-center gap-6 px-7 w-full">
+                  <Upload size={22} className="shrink-0 text-[#EF4444]" />
+                  <div className="flex flex-col opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-[500ms] delay-[2000ms] group-hover/sidebar:delay-[0ms]">
+                     <span className="text-[10px] font-black uppercase tracking-[0.3em] text-white whitespace-nowrap">
+                        {isUploading ? 'Ingesting...' : 'Import_Signal_Node'}
+                     </span>
+                     <span className="text-[7px] font-black uppercase tracking-[0.4em] text-white/20 mt-1">Multi-track_Handover</span>
+                  </div>
+               </div>
+            </div>
+
+            {/* System Telemetry */}
+            <div className="h-16 flex items-center px-7 gap-6">
+               <div className="relative">
+                  <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <div className="absolute inset-0 bg-emerald-500/40 rounded-full blur-[4px] animate-pulse" />
+               </div>
+               <div className="flex flex-col opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-[500ms] delay-[2000ms] group-hover/sidebar:delay-[0ms]">
+                  <span className="text-[9px] font-black uppercase tracking-[0.4em] text-emerald-500/80">Protocol_Online</span>
+                  <span className="text-[7px] font-black uppercase tracking-[0.4em] text-white/10 mt-0.5">Secure_Signal_Encrypted</span>
+               </div>
             </div>
          </div>
       </aside>
@@ -413,122 +527,302 @@ export default function DemoDashboard() {
 
             {/* TAB: CONSOLE_CENTRE (Stems) */}
             {activeTab === 'vault' && (
-              <motion.div key="console" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="max-w-[1400px] mx-auto w-full h-full flex flex-col overflow-hidden pb-12">
-                 
-                 <div className="flex items-center justify-between mb-10 shrink-0">
-                    <div>
-                       <h2 className="text-3xl font-display uppercase tracking-tight m-0 italic flex items-center gap-4">
-                          {drilldownFolderId 
-                             ? (vaultFolders.find(f => f.id === drilldownFolderId)?.name || 'ACTIVE_NODE') 
-                             : 'CONSOLE_CENTRE'}
-                          <span className="text-[10px] font-black text-[#EF4444] border border-[#EF4444]/20 px-3 py-1 bg-[#EF4444]/5 rounded-sm not-italic tracking-[0.3em]">LIVE_SIGNAL</span>
-                       </h2>
-                       <p className="text-[10px] font-black text-white/20 mt-3 uppercase tracking-[0.4em]">Multi-track_Stem_Allocation_Grid</p>
-                    </div>
-
-                    <div className="flex items-center gap-6">
-                       <div className="p-8 border border-dashed border-white/5 rounded-sm bg-[#111111]/40 flex items-center gap-6 group hover:border-[#EF4444]/20 transition-all cursor-pointer relative overflow-hidden">
-                          <input type="file" multiple className="absolute inset-0 opacity-0 cursor-pointer z-10" onChange={handleFileUpload} disabled={isUploading} />
-                          <Upload size={18} className="text-[#EF4444] group-hover:scale-110 transition-transform" />
-                          <div className="text-left">
-                             <p className="text-[10px] font-black uppercase text-white tracking-widest">Import_Signal</p>
-                             <p className="text-[8px] font-black uppercase text-white/20 tracking-widest mt-0.5">WAV / MP3 Handover</p>
+              <motion.div 
+                key="console" 
+                initial={{ opacity: 0 }} 
+                animate={{ opacity: 1 }} 
+                exit={{ opacity: 0 }} 
+                transition={{ duration: 1.5 }}
+                className="max-w-[1400px] mx-auto w-full h-full flex gap-12 overflow-hidden"
+              >
+                 {/* EXPLORER MAIN AREA */}
+                 <div className="flex-1 flex flex-col min-w-0">
+                    <div className="flex items-center justify-between mb-10 shrink-0">
+                       <div className="flex items-center gap-6">
+                          {drilldownFolderId && (
+                             <button 
+                               onClick={() => setDrilldownFolderId(null)}
+                               className="w-10 h-10 rounded-sm bg-white/5 border border-white/10 flex items-center justify-center text-white/40 hover:text-white transition-colors"
+                             >
+                                <ArrowLeft size={16} />
+                             </button>
+                          )}
+                          <div>
+                             <h2 className="text-3xl font-display uppercase tracking-tight m-0 italic flex items-center gap-4">
+                                {drilldownFolderId 
+                                   ? (vaultFolders.find(f => f.id === drilldownFolderId)?.name || 'ACTIVE_NODE') 
+                                   : 'VAULT_ROOT'}
+                                <span className="text-[10px] font-black text-[#EF4444] border border-[#EF4444]/20 px-3 py-1 bg-[#EF4444]/5 rounded-sm not-italic tracking-[0.3em]">SECURE_STORAGE</span>
+                             </h2>
+                             <div className="flex items-center gap-2 mt-2">
+                                <span className="text-[9px] font-black text-white/20 uppercase tracking-[0.4em]">
+                                   {drilldownFolderId ? 'Subnode_Exploration' : 'Root_Directory'}
+                                </span>
+                                {drilldownFolderId && (
+                                  <>
+                                    <div className="w-1 h-1 rounded-full bg-white/10" />
+                                    <span className="text-[9px] font-black text-[#EF4444] uppercase tracking-[0.4em] animate-pulse">Live_Signal</span>
+                                  </>
+                                )}
+                             </div>
                           </div>
                        </div>
-                       <button onClick={() => setShowMixRequestModal(true)} className="px-10 py-6 bg-[#EF4444] text-white font-black text-[12px] uppercase tracking-[0.4em] rounded-sm shadow-[0_20px_40px_rgba(239,68,68,0.3)] hover:-translate-y-1 transition-all border border-white/10 active:scale-[0.98]">
-                          SYNC_SESSION
-                       </button>
+
+                       <div className="flex items-center gap-6">
+                          <div className="relative w-64">
+                             <Search size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-white/20" />
+                             <input 
+                                type="text"
+                                placeholder="SEARCH_VAULT..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                className="w-full bg-black border border-white/5 pl-10 pr-4 py-3 text-[9px] font-black uppercase tracking-widest text-white placeholder:text-white/10 rounded-sm focus:border-[#EF4444]/40 outline-none transition-all"
+                             />
+                          </div>
+                          <button 
+                            onClick={() => setIsCreatingFolder(true)}
+                            className="px-6 py-3 border border-white/5 bg-white/[0.03] text-white/40 text-[9px] font-black uppercase tracking-widest hover:border-white/20 hover:text-white transition-all rounded-sm flex items-center gap-3"
+                          >
+                             <Folder size={14} /> NEW_FOLDER
+                          </button>
+                          
+                          <label className="px-6 py-3 border border-white/5 bg-white/[0.03] text-white/40 text-[9px] font-black uppercase tracking-widest hover:border-white/20 hover:text-white transition-all rounded-sm flex items-center gap-3 cursor-pointer">
+                             <Upload size={14} /> ADD_SOUNDTRACK
+                             <input type="file" multiple className="hidden" onChange={handleFileUpload} />
+                          </label>
+                          <HoldToConfirmButton 
+                            onConfirm={() => setShowMixRequestModal(true)} 
+                            disabled={!drilldownFolderId}
+                            compact={true}
+                          />
+                       </div>
+                    </div>
+
+                    {/* FOLDER/FILE GRID */}
+                    <div className="flex-1 overflow-y-auto custom-scrollbar pr-4 pb-12">
+                       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
+                          
+                          {/* ROOT FOLDERS (Only if in root) */}
+                          {!drilldownFolderId && (vaultFolders || [])
+                            .filter(f => f.name?.toLowerCase().includes(searchQuery.toLowerCase()))
+                            .map((f) => (
+                             <motion.div 
+                               key={f.id}
+                               whileHover={{ y: -5 }}
+                               onDoubleClick={() => setDrilldownFolderId(f.id)}
+                               onClick={() => handleSelectItem(f.id, 'folder')}
+                               className={`p-6 rounded-sm border transition-all cursor-pointer group flex flex-col items-center gap-4 text-center ${
+                                 selectedItemId === f.id 
+                                   ? 'bg-[#EF4444]/10 border-[#EF4444]/40 shadow-[0_0_30px_rgba(239,68,68,0.1)]' 
+                                   : 'bg-[#111111]/40 border-white/5 hover:border-white/20'
+                               }`}
+                             >
+                                <div className={`w-16 h-16 rounded-sm flex items-center justify-center transition-colors ${
+                                   selectedItemId === f.id ? 'bg-[#EF4444]/20 text-[#EF4444]' : 'bg-black text-white/10 group-hover:text-white/40'
+                                }`}>
+                                   <Folder size={32} />
+                                </div>
+                                <div className="space-y-1 w-full overflow-hidden">
+                                   <p className={`text-[11px] font-black uppercase tracking-widest truncate ${selectedItemId === f.id ? 'text-white' : 'text-white/60 group-hover:text-white'}`}>
+                                      {f.name}
+                                   </p>
+                                   <p className="text-[8px] font-black text-white/10 uppercase tracking-widest">Folder</p>
+                                </div>
+                             </motion.div>
+                          ))}
+
+                          {/* ASSETS */}
+                          {(vaultAssets || [])
+                            .filter(a => a.folderId === (drilldownFolderId || 'root'))
+                            .filter(a => a.name?.toLowerCase().includes(searchQuery.toLowerCase()))
+                            .map((asset) => (
+                             <motion.div 
+                               key={asset.id}
+                               whileHover={{ y: -5 }}
+                               onClick={() => handleSelectItem(asset.id, 'asset')}
+                               className={`p-6 rounded-sm border transition-all cursor-pointer group flex flex-col items-center gap-4 text-center ${
+                                 selectedItemId === asset.id 
+                                   ? 'bg-[#EF4444]/10 border-[#EF4444]/40 shadow-[0_0_30px_rgba(239,68,68,0.1)]' 
+                                   : 'bg-[#111111]/40 border-white/5 hover:border-white/20'
+                               }`}
+                             >
+                                <div className={`w-16 h-16 rounded-sm flex items-center justify-center transition-colors ${
+                                   selectedItemId === asset.id ? 'bg-[#EF4444]/20 text-[#EF4444]' : 'bg-black text-white/10 group-hover:text-white/40'
+                                }`}>
+                                   <FileAudio size={32} />
+                                </div>
+                                <div className="space-y-1 w-full overflow-hidden">
+                                   <p className={`text-[11px] font-black uppercase tracking-widest truncate ${selectedItemId === asset.id ? 'text-white' : 'text-white/60 group-hover:text-white'}`}>
+                                      {asset.name}
+                                   </p>
+                                   <p className="text-[8px] font-black text-white/10 uppercase tracking-widest">
+                                      {(asset.size / (1024*1024)).toFixed(1)}MB AUDIO
+                                   </p>
+                                </div>
+                             </motion.div>
+                          ))}
+
+                          {/* EMPTY STATE */}
+                          {!drilldownFolderId && (vaultFolders || []).length === 0 && (vaultAssets || []).filter(a => a.folderId === 'root').length === 0 && (
+                             <div className="col-span-full py-40 text-center border border-dashed border-white/5 rounded-sm bg-[#111111]/20">
+                                <Search size={40} className="mx-auto text-white/5 mb-6" />
+                                <p className="text-[10px] font-black text-white/10 uppercase tracking-[0.6em]">NO_OBJECTS_DETECTED_IN_ROOT</p>
+                             </div>
+                          )}
+
+                          {drilldownFolderId && (vaultAssets || []).filter(a => a.folderId === drilldownFolderId).length === 0 && (
+                             <div className="col-span-full py-40 text-center border border-dashed border-white/5 rounded-sm bg-[#111111]/20">
+                                <Upload size={40} className="mx-auto text-[#EF4444]/20 mb-6" />
+                                <p className="text-[10px] font-black text-white/10 uppercase tracking-[0.6em] mb-4">NODE_CONTENT_EMPTY</p>
+                                <p className="text-[8px] font-black text-white/5 uppercase tracking-[0.4em]">DROP_SIGNAL_ARTIFACTS_INTO_TASKBAR_TO_INGEST</p>
+                             </div>
+                          )}
+                       </div>
                     </div>
                  </div>
 
-                 {/* Console Layer Grid */}
-                 <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-y-auto custom-scrollbar pr-2 pb-12">
-                    <div className="grid grid-cols-12 gap-10 px-10 py-4 bg-[#111111] border-b border-white/5 text-[9px] font-black uppercase tracking-[0.5em] text-white/20 shrink-0 rounded-t-sm">
-                       <div className="col-span-5">SIGNAL_SOURCE (STEM)</div>
-                       <div className="col-span-2 text-center">ANALYTICS</div>
-                       <div className="col-span-2 text-center">METERING</div>
-                       <div className="col-span-3 text-right pr-6">SIGNAL_MODULATION</div>
-                    </div>
+                 {/* INFO PANEL (RIGHT SIDEBAR) */}
+                 <div className={`w-[350px] shrink-0 bg-[#0E0E0E] border-l border-white/5 transition-all duration-500 overflow-hidden flex flex-col ${selectedItemId ? 'translate-x-0 opacity-100' : 'translate-x-full opacity-0 w-0'}`}>
+                    {selectedItemId && (
+                       <div className="flex-1 flex flex-col p-8">
+                          <div className="flex items-center justify-between mb-10">
+                             <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-white/20">Object_Telemetry</h3>
+                             <button onClick={() => setSelectedItemId(null)} className="text-white/20 hover:text-white transition-colors">
+                                <X size={16} />
+                             </button>
+                          </div>
 
-                    <div className="space-y-2">
-                       {(vaultAssets || []).filter(a => a.folderId === (drilldownFolderId || 'root')).length > 0 ? (
-                         (vaultAssets || []).filter(a => a.folderId === (drilldownFolderId || 'root')).map((stem, idx) => (
-                           <div 
-                             key={stem.id} 
-                             className="grid grid-cols-12 gap-10 px-10 py-6 items-center bg-[#111111]/40 border border-white/5 hover:border-[#EF4444]/30 hover:bg-white/[0.02] transition-all group/stem rounded-sm relative overflow-hidden"
-                           >
-                              <div className="absolute left-0 top-0 bottom-0 w-[4px] bg-white/5 group-hover/stem:bg-[#EF4444] transition-colors" />
+                          <div className="flex flex-col items-center text-center mb-10">
+                             <div className="w-24 h-24 bg-black border border-white/5 rounded-sm flex items-center justify-center text-[#EF4444] mb-6 shadow-2xl shadow-black">
+                                {itemType === 'folder' ? <Folder size={40} /> : <FileAudio size={40} />}
+                             </div>
+                             
+                             {isRenaming ? (
+                                <div className="w-full space-y-4">
+                                   <input 
+                                      type="text"
+                                      value={renameValue}
+                                      onChange={(e) => setRenameValue(e.target.value)}
+                                      onKeyDown={(e) => {
+                                         if (e.key === 'Enter') handleRename();
+                                         if (e.key === 'Escape') setIsRenaming(false);
+                                      }}
+                                      autoFocus
+                                      className="w-full bg-black border border-[#EF4444]/40 p-4 text-xs font-black uppercase text-white rounded-sm outline-none text-center"
+                                   />
+                                   <div className="flex gap-2">
+                                      <button onClick={handleRename} className="flex-1 py-3 bg-[#EF4444] text-white text-[9px] font-black uppercase tracking-widest rounded-sm">SAVE</button>
+                                      <button onClick={() => setIsRenaming(false)} className="flex-1 py-3 bg-white/5 text-white/40 text-[9px] font-black uppercase tracking-widest rounded-sm">CANCEL</button>
+                                   </div>
+                                </div>
+                             ) : (
+                                <>
+                                   <h4 className="text-xl font-display uppercase italic tracking-tight mb-2 truncate w-full px-4">
+                                      {itemType === 'folder' 
+                                         ? vaultFolders.find(f => f.id === selectedItemId)?.name 
+                                         : vaultAssets.find(a => a.id === selectedItemId)?.name}
+                                   </h4>
+                                   <p className="text-[10px] font-black text-[#EF4444] uppercase tracking-[0.3em]">
+                                      {itemType === 'folder' ? 'Sub-node Directory' : 'Audio Signal Stream'}
+                                   </p>
+                                </>
+                             )}
+                          </div>
 
-                              <div className="col-span-5 flex items-center gap-8">
-                                 <div className="w-14 h-14 bg-black border border-white/5 rounded-sm flex items-center justify-center relative">
-                                    <FileAudio size={20} className="text-white/10 group-hover/stem:text-[#EF4444] transition-colors" />
-                                    <span className="absolute -bottom-2 -left-2 text-[8px] font-black bg-black border border-white/5 text-white/20 px-1.5 py-0.5 rounded-sm">0{idx + 1}</span>
-                                 </div>
-                                 <div className="flex-1 min-w-0">
-                                    <input 
-                                       type="text" 
-                                       defaultValue={stem.name}
-                                       className="bg-transparent border-none text-[13px] font-black uppercase tracking-widest text-white group-hover/stem:text-[#EF4444] transition-colors w-full focus:outline-none focus:text-[#EF4444]"
-                                    />
-                                    <div className="flex items-center gap-4 mt-2">
-                                       <span className="text-[8px] font-black text-white/15 uppercase tracking-widest">DRY_SIGNAL</span>
-                                       <div className="w-1 h-1 rounded-full bg-white/5" />
-                                       <span className="text-[8px] font-black text-white/15 uppercase tracking-widest">{(stem.size / (1024*1024)).toFixed(1)}MB</span>
-                                    </div>
-                                 </div>
-                              </div>
+                          <div className="space-y-6 flex-1">
+                             <div className="space-y-2">
+                                <p className="text-[8px] font-black uppercase tracking-[0.3em] text-white/10">Parameters</p>
+                                <div className="grid grid-cols-2 gap-2">
+                                   <div className="bg-black/40 border border-white/[0.02] p-4 rounded-sm">
+                                      <p className="text-[7px] font-black text-white/20 uppercase mb-1">Created</p>
+                                      <p className="text-[9px] font-black text-white/60">
+                                         {(() => {
+                                            const item = itemType === 'folder' ? vaultFolders.find(f => f.id === selectedItemId) : vaultAssets.find(a => a.id === selectedItemId);
+                                            return item?.createdAt?.seconds ? new Date(item.createdAt.seconds * 1000).toLocaleDateString() : 'REALTIME';
+                                         })()}
+                                      </p>
+                                   </div>
+                                   <div className="bg-black/40 border border-white/[0.02] p-4 rounded-sm">
+                                      <p className="text-[7px] font-black text-white/20 uppercase mb-1">Status</p>
+                                      <p className="text-[9px] font-black text-emerald-500">ENCRYPTED</p>
+                                   </div>
+                                </div>
+                             </div>
 
-                              <div className="col-span-2 flex flex-col items-center gap-1">
-                                 <p className="text-[10px] font-black text-white/60 tabular-nums uppercase tracking-widest">{stem.type?.split('/')[1] || 'WAV'}</p>
-                                 <div className="w-20 h-1 bg-white/5 rounded-full overflow-hidden">
-                                     <div className="h-full bg-[#EF4444]/40 w-full" />
-                                 </div>
-                              </div>
+                             {itemType === 'asset' && (
+                                <div className="space-y-2">
+                                   <p className="text-[8px] font-black uppercase tracking-[0.3em] text-white/10">Audio_Specs</p>
+                                   <div className="bg-black/40 border border-white/[0.02] p-4 rounded-sm flex items-center justify-between">
+                                      <div className="space-y-1">
+                                         <p className="text-[7px] font-black text-white/20 uppercase">File_Size</p>
+                                         <p className="text-[10px] font-black text-white/80">
+                                            {(vaultAssets.find(a => a.id === selectedItemId)?.size / (1024*1024)).toFixed(2)} MB
+                                         </p>
+                                      </div>
+                                      <div className="space-y-1 text-right">
+                                         <p className="text-[7px] font-black text-white/20 uppercase">Format</p>
+                                         <p className="text-[10px] font-black text-white/80 uppercase">
+                                            {vaultAssets.find(a => a.id === selectedItemId)?.type?.split('/')[1] || 'WAV'}
+                                         </p>
+                                      </div>
+                                   </div>
+                                </div>
+                             )}
 
-                              <div className="col-span-2 flex justify-center">
-                                 <div className="flex items-end gap-[3px] h-6">
-                                    {[0.4, 0.7, 0.3, 0.9, 0.5, 0.8].map((h, i) => (
-                                      <motion.div 
-                                        key={i}
-                                        animate={{ height: playing && currentAudioUrl === stem.fileUrl ? [`${h*100}%`, `${h*40}%`, `${h*100}%`] : `15%` }}
-                                        transition={{ duration: 0.6, repeat: Infinity, delay: i * 0.1 }}
-                                        className="w-[4px] bg-[#EF4444]/30 rounded-t-full"
-                                      />
-                                    ))}
-                                 </div>
-                              </div>
+                             {itemType === 'asset' && (
+                                <button 
+                                  onClick={() => handleTogglePlay(vaultAssets.find(a => a.id === selectedItemId)?.fileUrl)}
+                                  className="w-full py-5 border border-[#EF4444]/40 bg-[#EF4444]/10 text-[#EF4444] text-[10px] font-black uppercase tracking-widest rounded-sm hover:bg-[#EF4444] hover:text-white transition-all flex items-center justify-center gap-4"
+                                >
+                                   {playing && currentAudioUrl === vaultAssets.find(a => a.id === selectedItemId)?.fileUrl ? (
+                                      <><Pause size={14} fill="currentColor" /> PAUSE_SIGNAL_STREAM</>
+                                   ) : (
+                                      <><Play size={14} fill="currentColor" /> PREVIEW_SIGNAL_STREAM</>
+                                   )}
+                                </button>
+                             )}
+                          </div>
 
-                              <div className="col-span-3 flex justify-end gap-3 items-center">
-                                 <button 
-                                   onClick={() => handleTogglePlay(stem.fileUrl)}
-                                   className={`w-12 h-12 rounded-sm border transition-all flex items-center justify-center ${
-                                     currentAudioUrl === stem.fileUrl && playing 
-                                       ? 'bg-[#EF4444] border-transparent text-white shadow-[0_0_20px_rgba(239,68,68,0.4)]' 
-                                       : 'bg-black border-white/5 text-white/40 hover:text-white hover:border-white/20'
-                                   }`}
-                                 >
-                                    {currentAudioUrl === stem.fileUrl && playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
-                                 </button>
-                                 <button className="px-6 py-3 rounded-sm border border-white/5 bg-white/[0.03] text-white/20 text-[9px] font-black uppercase tracking-widest hover:border-[#EF4444]/40 hover:text-[#EF4444] transition-all ml-4">
-                                    MODULATE
-                                 </button>
-                              </div>
-                           </div>
-                         ))
-                       ) : (
-                         <div className="py-40 text-center border border-dashed border-white/5 rounded-sm bg-[#111111]/20">
-                            <Upload size={40} className="mx-auto text-[#EF4444]/20 mb-6" />
-                            <p className="text-[10px] font-black text-white/10 uppercase tracking-[0.6em] mb-8">NO_SIGNALS_DETECTED_IN_THIS_NODE</p>
-                         </div>
-                       )}
-                    </div>
+                          <div className="pt-8 border-t border-white/5 grid grid-cols-3 gap-4">
+                             <button 
+                               onClick={() => setIsRenaming(true)}
+                               className="flex flex-col items-center gap-2 text-white/20 hover:text-white transition-colors"
+                             >
+                                <div className="w-10 h-10 rounded-sm bg-white/5 flex items-center justify-center"><Download size={14} className="rotate-180" /></div>
+                                <span className="text-[7px] font-black uppercase tracking-widest">Rename</span>
+                             </button>
+                             <a 
+                               href={itemType === 'asset' ? vaultAssets.find(a => a.id === selectedItemId)?.fileUrl : '#'} 
+                               download 
+                               className={`flex flex-col items-center gap-2 transition-colors ${itemType === 'folder' ? 'opacity-20 cursor-not-allowed' : 'text-white/20 hover:text-white'}`}
+                             >
+                                <div className="w-10 h-10 rounded-sm bg-white/5 flex items-center justify-center"><Download size={14} /></div>
+                                <span className="text-[7px] font-black uppercase tracking-widest">Decrypt</span>
+                             </a>
+                             <button 
+                               onClick={handleDeleteItem}
+                               className="flex flex-col items-center gap-2 text-white/20 hover:text-[#EF4444] transition-colors"
+                             >
+                                <div className="w-10 h-10 rounded-sm bg-white/5 flex items-center justify-center"><Trash2 size={14} /></div>
+                                <span className="text-[7px] font-black uppercase tracking-widest">Purge</span>
+                             </button>
+                          </div>
+                       </div>
+                    )}
                  </div>
               </motion.div>
             )}
 
             {/* TAB: REVIEW (Session Workspace) */}
             {activeTab === 'review' && reviewTrack && (
-              <motion.div key="review" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="flex flex-col h-full w-full">
+              <motion.div 
+                key="review" 
+                initial={{ opacity: 0, x: 20 }} 
+                animate={{ opacity: 1, x: 0 }} 
+                exit={{ opacity: 0, x: -20 }} 
+                transition={{ duration: 2 }}
+                className="flex flex-col h-full w-full"
+              >
                  <div className="flex items-center gap-6 mb-12 shrink-0">
                      <button onClick={() => { setActiveTab('masters'); setReviewTrack(null); }} className="w-14 h-14 rounded-sm bg-white/5 border border-white/10 text-white/40 hover:text-[#EF4444] hover:bg-white/10 flex items-center justify-center transition-all">
                        <ArrowLeft size={22} />
@@ -575,60 +869,82 @@ export default function DemoDashboard() {
           </AnimatePresence>
         </main>
 
-        {/* 3. GLOBAL_PLAYER (BOTTOM CONTROL STATION) */}
-        <div className="h-32 bg-[#0E0E0E] border-t border-white/5 z-[100] px-12 flex items-center justify-between shadow-[0_-20px_50px_rgba(0,0,0,0.5)] shrink-0 pr-[400px]">
-            <div className="flex items-center gap-12 w-[450px]">
-               <div className="flex items-center gap-8">
-                  <button className="text-white/20 hover:text-white transition-colors group">
-                    <ArrowLeft size={24} className="group-hover:-translate-x-1 transition-transform" />
-                  </button>
-                  <button 
-                    onClick={() => setPlaying(!playing)}
-                    className="w-16 h-16 rounded-full bg-white text-black flex items-center justify-center shadow-[0_0_40px_rgba(255,255,255,0.2)] hover:scale-105 active:scale-95 transition-all"
-                  >
-                     {playing ? <Pause size={32} fill="currentColor" /> : <Play size={32} fill="currentColor" className="ml-1" />}
-                  </button>
-                  <button className="text-white/20 hover:text-white transition-colors group">
-                    <ArrowLeft size={24} className="rotate-180 group-hover:translate-x-1 transition-transform" />
-                  </button>
-               </div>
+        {/* 3. GLOBAL_PLAYER (BOTTOM CONTROL STATION) - CONDITIONAL & SLIMMED */}
+        <AnimatePresence>
+          {currentAudioUrl && (
+            <motion.div 
+              initial={{ y: 100, opacity: 0 }}
+              animate={{ y: 20, opacity: 1 }}
+              exit={{ y: 100, opacity: 0 }}
+              className="h-20 bg-[#0E0E0E] border-t border-white/5 z-[100] px-12 flex items-center justify-between shadow-[0_-20px_50px_rgba(0,0,0,0.5)] shrink-0 overflow-hidden"
+            >
+                <div className="flex items-center gap-10 w-[400px]">
+                   <div className="flex items-center gap-6">
+                      <button className="text-white/20 hover:text-white transition-colors group">
+                        <ArrowLeft size={18} className="group-hover:-translate-x-1 transition-transform" />
+                      </button>
+                      <button 
+                        onClick={() => setPlaying(!playing)}
+                        className="w-12 h-12 rounded-full bg-white text-black flex items-center justify-center shadow-[0_0_20px_rgba(255,255,255,0.1)] hover:scale-105 active:scale-95 transition-all"
+                      >
+                         {playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" className="ml-0.5" />}
+                      </button>
+                      <button className="text-white/20 hover:text-white transition-colors group">
+                        <ArrowLeft size={18} className="rotate-180 group-hover:translate-x-1 transition-transform" />
+                      </button>
+                   </div>
 
-               <div className="flex flex-col gap-2.5 flex-1 min-w-0">
-                  <h4 className="text-[12px] font-black uppercase tracking-[0.2em] truncate text-white">
-                     {vaultAssets.find(a => a.fileUrl === currentAudioUrl)?.name || 'NO_SIGNAL_LOCKED'}
-                  </h4>
-                  <div className="flex items-center gap-4">
-                     <span className="text-[9px] font-black text-[#EF4444] uppercase tracking-[0.4em] animate-pulse">Live_Signal</span>
-                     <div className="flex-1 h-[2px] bg-white/5 rounded-full overflow-hidden">
-                        <motion.div 
-                          animate={{ width: playing ? ['10%', '70%', '30%', '90%', '50%'] : '0%' }}
-                          transition={{ duration: 0.8, repeat: Infinity, ease: 'linear' }}
-                          className="h-full bg-[#EF4444] shadow-[0_0_15px_rgba(239,68,68,1)]"
-                        />
-                     </div>
-                  </div>
-               </div>
-            </div>
+                   <div className="flex flex-col gap-1.5 flex-1 min-w-0">
+                      <h4 className="text-[10px] font-black uppercase tracking-[0.2em] truncate text-white">
+                         {vaultAssets.find(a => a.fileUrl === currentAudioUrl)?.name || 'ACTIVE_SIGNAL'}
+                      </h4>
+                      <div className="flex items-center gap-3">
+                         <span className="text-[8px] font-black text-[#EF4444] uppercase tracking-[0.3em] animate-pulse">Live_Signal</span>
+                         <div className="flex-1 h-[1px] bg-white/5 rounded-full overflow-hidden">
+                            <motion.div 
+                              animate={{ width: playing ? ['10%', '70%', '30%', '90%', '50%'] : '0%' }}
+                              transition={{ duration: 0.8, repeat: Infinity, ease: 'linear' }}
+                              className="h-full bg-[#EF4444] shadow-[0_0_10px_rgba(239,68,68,1)]"
+                            />
+                         </div>
+                      </div>
+                   </div>
+                </div>
 
-            {/* Central Timeline */}
-            <div className="flex-1 max-w-[900px] flex items-center gap-10 px-12">
-               <span className="text-[12px] font-black tabular-nums text-white/30 tracking-widest">{formatTime(currentTime)}</span>
-               <div className="flex-1 group relative py-6">
-                  <input 
-                    type="range" 
-                    min="0"
-                    max={duration || 100}
-                    value={currentTime}
-                    onChange={handleSeek}
-                    className="w-full h-[4px] bg-white/5 rounded-full appearance-none cursor-pointer focus:outline-none accent-[#EF4444] hover:bg-white/10 transition-all" 
-                  />
-                  <div className="absolute top-1/2 -translate-y-1/2 left-0 h-[4px] bg-[#EF4444] rounded-full pointer-events-none shadow-[0_0_10px_rgba(239,68,68,0.5)]" style={{ width: `${(currentTime / (duration || 1)) * 100}%` }} />
-               </div>
-               <span className="text-[12px] font-black tabular-nums text-white/30 tracking-widest">{formatTime(duration)}</span>
-            </div>
+                {/* Central Timeline */}
+                <div className="flex-1 max-w-[800px] flex items-center gap-8 px-12">
+                   <span className="text-[10px] font-black tabular-nums text-white/30 tracking-widest">{formatTime(currentTime)}</span>
+                   <div className="flex-1 group relative py-4">
+                      <input 
+                        type="range" 
+                        min="0"
+                        max={duration || 100}
+                        value={currentTime}
+                        onChange={handleSeek}
+                        className="w-full h-[2px] bg-white/5 rounded-full appearance-none cursor-pointer focus:outline-none accent-[#EF4444] hover:bg-white/10 transition-all" 
+                      />
+                      <div className="absolute top-1/2 -translate-y-1/2 left-0 h-[2px] bg-[#EF4444] rounded-full pointer-events-none shadow-[0_0_5px_rgba(239,68,68,0.5)]" style={{ width: `${(currentTime / (duration || 1)) * 100}%` }} />
+                   </div>
+                   <span className="text-[10px] font-black tabular-nums text-white/30 tracking-widest">{formatTime(duration)}</span>
+                </div>
 
-            {/* Master Modulation Controls */}
-        </div>
+                {/* Master Modulation Controls */}
+                <div className="w-[300px] flex justify-end items-center gap-8 pr-6">
+                   <div className="flex items-center gap-4 group cursor-pointer">
+                      <div className="w-10 h-[2px] bg-white/5 overflow-hidden relative rounded-full">
+                         <div className="absolute inset-0 bg-[#EF4444] w-3/4" />
+                      </div>
+                      <span className="text-[9px] font-black text-white/20 group-hover:text-[#EF4444] transition-colors tracking-widest">0dB</span>
+                   </div>
+                   <div className="h-8 w-[1px] bg-white/5" />
+                   <div className="flex items-center gap-6">
+                      <AudioLines size={18} className="text-white/20 hover:text-[#EF4444] cursor-pointer transition-colors" />
+                      <Sliders size={18} className="text-white/20 hover:text-[#EF4444] cursor-pointer transition-colors" />
+                   </div>
+                </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       <HoldToConfirmButton 
@@ -722,7 +1038,7 @@ export default function DemoDashboard() {
 }
 
 // ─── HIGH-FIDELITY HOLD-TO-CONFIRM COMPONENT ────────────────
-function HoldToConfirmButton({ onConfirm, disabled }) {
+function HoldToConfirmButton({ onConfirm, disabled, compact = false }) {
   const [holding, setHolding] = useState(false);
   const [progress, setProgress] = useState(0);
   const timerRef = useRef(null);
@@ -754,8 +1070,8 @@ function HoldToConfirmButton({ onConfirm, disabled }) {
     return () => cancelAnimationFrame(timerRef.current);
   }, [holding, disabled, onConfirm]);
 
-  return (
-    <div className="fixed bottom-36 right-10 z-[150] group pointer-events-auto">
+  if (compact) {
+    return (
       <button 
         onMouseDown={() => setHolding(true)}
         onMouseUp={() => setHolding(false)}
@@ -763,36 +1079,27 @@ function HoldToConfirmButton({ onConfirm, disabled }) {
         onTouchStart={() => setHolding(true)}
         onTouchEnd={() => setHolding(false)}
         disabled={disabled}
-        className={`relative w-[320px] h-[70px] rounded-full overflow-hidden transition-all duration-500 border flex items-center justify-center gap-4 ${
+        className={`relative px-12 py-6 overflow-hidden transition-all duration-300 border rounded-sm flex items-center justify-center gap-4 ${
           disabled 
-            ? 'bg-[#111111]/80 text-white/5 border-white/5 cursor-not-allowed opacity-50' 
-            : 'bg-[#0A0A0A] border-white/10 text-white shadow-[0_20px_60px_rgba(0,0,0,0.6)] hover:border-[#EF4444]/40 active:scale-[0.98]'
+            ? 'bg-white/[0.02] text-white/5 border-white/5 cursor-not-allowed' 
+            : 'bg-[#EF4444] border-white/10 text-white shadow-[0_20px_40px_rgba(239,68,68,0.2)] hover:brightness-110 active:scale-[0.98]'
         }`}
       >
-        {/* Fill Bar - Background Layer */}
+        {/* Fill Bar */}
         <div 
-          className="absolute left-0 top-0 bottom-0 bg-[#EF4444] transition-all duration-100 ease-linear shadow-[0_0_30px_rgba(239,68,68,0.4)]"
+          className="absolute left-0 top-0 bottom-0 bg-white/20 transition-all duration-100 ease-linear"
           style={{ width: `${progress}%` }}
         />
 
-        {/* Gloss Overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-white/[0.05] to-transparent pointer-events-none" />
-
         <div className="relative z-10 flex items-center gap-3">
-          <Zap size={18} className={holding ? 'animate-pulse text-white' : (disabled ? 'text-white/5' : 'text-[#EF4444]')} />
-          <span className={`font-black text-[13px] uppercase tracking-[0.5em] transition-colors ${holding ? 'text-white' : (disabled ? 'text-white/5' : 'text-white')}`}>
-            {progress > 0 ? `INITIALIZING... ${Math.round(progress)}%` : 'HOLD_TO_MIX'}
+          <Zap size={14} className={holding ? 'animate-pulse' : ''} />
+          <span className="font-black text-[12px] uppercase tracking-[0.4em]">
+            {progress > 0 ? `SYNCING...` : 'HOLD_TO_MIX'}
           </span>
         </div>
       </button>
+    );
+  }
 
-      {!disabled && (
-        <motion.div 
-          animate={{ opacity: [0.3, 0.6, 0.3] }}
-          transition={{ duration: 2, repeat: Infinity }}
-          className="absolute inset-0 bg-[#EF4444]/10 rounded-full blur-2xl -z-10"
-        />
-      )}
-    </div>
-  );
+  return null;
 }

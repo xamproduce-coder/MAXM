@@ -212,6 +212,22 @@ export async function saveAssetMetadata(userId, assetData) {
 }
 
 /**
+ * Updates an asset's data in Firestore.
+ */
+export async function updateAsset(assetId, data) {
+  const assetRef = doc(db, COLLECTIONS.ASSETS, assetId);
+  return await setDoc(assetRef, { ...data, updatedAt: serverTimestamp() }, { merge: true });
+}
+
+/**
+ * Deletes an asset from Firestore.
+ */
+export async function deleteAsset(assetId) {
+  const assetRef = doc(db, COLLECTIONS.ASSETS, assetId);
+  return await deleteDoc(assetRef);
+}
+
+/**
  * Creates a new folder in the user's Vault.
  */
 export async function createVaultFolder(userId, folderName) {
