@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { Link, useNavigate } from 'react-router-dom';
-import { Disc3, ShieldCheck, Lock } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
+import { Disc3, ShieldCheck, Zap, AudioLines, Sparkles, FolderSync, Timer, ChevronRight, Check } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getActiveClientCount } from '../lib/db';
-import Button from '../components/ui/Button';
 
 export default function Services() {
   const { user } = useAuth();
@@ -16,194 +15,191 @@ export default function Services() {
   }, []);
 
   const isFull = capacity >= 3;
-  const services = [
+
+  const packages = [
     {
-      title: "Master Only",
+      id: 'master',
+      title: "MASTER_ONLY",
       price: "£40",
-      description: (
-        <div className="flex flex-col gap-2 text-sm mt-2">
-          <p className="text-[#0F172A]/60">
-            For mixes that are already perfected. We apply the final analog polish and competitive loudness for optimal translation.
-          </p>
-          <ul className="list-disc pl-4 space-y-1 text-[#0F172A]/50 text-xs mt-2 mb-4">
-            <li><strong className="text-[#0F172A]/70">Requirements:</strong> Unmastered WAV (-6db headroom)</li>
-          </ul>
-        </div>
-      ),
-      shortCard: true
+      type: "SIGNAL_POLISH",
+      description: "Final analog saturation and competitive loudness optimization for commercial translation.",
+      features: [
+        "Headroom: -6dB Unmixed WAV",
+        "Analog Saturation",
+        "Competitive Loudness",
+        "Standard Metadata"
+      ],
+      icon: <Disc3 size={24} />,
+      color: "blue"
     },
     {
-      title: "Full Service: Mix & Master",
+      id: 'mix',
+      title: "FULL_MIX_MASTER",
       price: "£140",
-      description: (
-        <div className="flex flex-col gap-4 text-sm mt-2">
-          <p>
-            Vocal cleaning, precise EQ, and dynamic processing to make your vocals punch through. Includes creative effects (Reverbs, Delays, beat drops) and industry-standard mastering so your track sounds loud and clear on Spotify, Apple Music, and in the club.
-          </p>
-          <ul className="list-disc pl-4 space-y-1 text-[#0F172A]/50">
-            <li><strong className="text-[#0F172A]/70">Turnaround:</strong> 4 to 10 days</li>
-            <li><strong className="text-[#0F172A]/70">Track Limit:</strong> 3 track upload limit (more upon request)</li>
-            <li><strong className="text-[#0F172A]/70">Revisions:</strong> 2 free revisions</li>
-          </ul>
-          <div className="pt-2 border-t border-white/5">
-            <strong className="text-[#0F172A]/70 block mb-1">What I Need From You:</strong>
-            <ul className="list-disc pl-4 space-y-1 text-[#0F172A]/50 text-xs">
-              <li>Dry, UNMIXED vocal stems (WAV preferred)</li>
-              <li>The beat/instrumental track & BPM</li>
-              <li>A reference track for the desired vibe</li>
-            </ul>
-          </div>
-        </div>
-      )
+      type: "COMPLETE_OVERHAUL",
+      description: "Full vocal cleaning, surgical EQ, creative FX, and high-fidelity mastering for industry-standard quality.",
+      features: [
+        "4-10 Day Turnaround",
+        "3 Track Limit (Standard)",
+        "2 Revision Cycles Included",
+        "A&R Consultation",
+        "Full Creative FX"
+      ],
+      icon: <AudioLines size={24} />,
+      premium: true,
+      color: "red"
     },
     {
-      title: "Recording Session",
+      id: 'recording',
+      title: "LIVE_SESSION",
       price: "£225",
-      description: (
-        <div className="flex flex-col gap-4 text-sm mt-2">
-          <p>
-            An intensive 1-to-1 in-person studio day in Brighton. You focus purely on the vocal performance and artistic delivery while I handle the complete tracking, technical engineering, and A&R direction.
-          </p>
-          <ul className="list-disc pl-4 space-y-1 text-[#0F172A]/50">
-            <li><strong className="text-[#0F172A]/70">Session Type:</strong> Start-to-finish live tracking</li>
-            <li><strong className="text-[#0F172A]/70">A&R Services:</strong> High-quality beat procurement & split negotiation</li>
-            <li><strong className="text-[#0F172A]/70">Deliverables:</strong> A competitive rough mix by the end of the day</li>
-          </ul>
-          <div className="pt-2 border-t border-white/5">
-            <strong className="text-[#0F172A]/70 block mb-1">Booking Details:</strong>
-            <ul className="list-disc pl-4 space-y-1 text-[#0F172A]/50 text-xs">
-              <li>Located strictly in Brighton (Must be able to commute)</li>
-              <li>Requires an introductory consultation</li>
-              <li>Requires a £50 deposit to lock the studio slot</li>
-            </ul>
-          </div>
-        </div>
-      ),
-      isConsult: true
+      type: "STUDIO_DOMINANCE",
+      description: "Intensive 1-to-1 tracking in Brighton. Artistic direction, live modulation, and professional engineering.",
+      features: [
+        "In-Person A&R Guidance",
+        "Beat Procurement Included",
+        "Live Vocal Modulation",
+        "Brighton Studio Access",
+        "Rough Master by EOD"
+      ],
+      icon: <Zap size={24} />,
+      color: "emerald"
     }
   ];
 
-  // Stripe Payment Link Map
-  const STRIPE_LINKS = {
-    "Master Only": "https://buy.stripe.com/test_master",
-    "Mix & Master": "https://buy.stripe.com/test_mixmaster",
-    "The Debut Tape": "https://buy.stripe.com/test_debut",
-  };
-
-  const handleCheckout = (title) => {
+  const handleSelectPackage = (id) => {
     if (!user) {
       navigate('/login');
       return;
     }
-    navigate('/dashboard');
+    // Redirecting to dashboard as requested, where they can now start the "SYNC_SESSION"
+    navigate('/dashboard?action=new_project');
   };
 
   return (
-    <div className="flex flex-col w-full min-h-screen pt-32 px-6 pb-20">
+    <div className="min-h-screen bg-[#0A0A0A] text-white pt-40 px-6 pb-40 overflow-x-hidden selection:bg-[#EF4444]/30">
       
-      {/* Header */}
-      <section className="max-w-4xl mx-auto w-full text-center mb-20">
-        <h1 className="mb-6">Pure Fidelity.</h1>
-        <p className="text-[#0F172A]/60 text-lg">
-          Uncompromising audio engineering. Order direct, securely upload your stems, and track your project in the bespoke client portal.
-        </p>
-      </section>
+      {/* Background Atmosphere */}
+      <div className="fixed inset-0 pointer-events-none">
+        <div className="absolute top-0 right-0 w-[800px] h-[800px] bg-[#EF4444]/5 blur-[200px] rounded-full" />
+        <div className="absolute bottom-0 left-0 w-[600px] h-[600px] bg-blue-500/5 blur-[150px] rounded-full" />
+      </div>
 
-      {/* The Debut Tape Hero Block */}
-      <section className="max-w-6xl mx-auto w-full mb-20">
-        <div className="mindwave-glass w-full p-12 md:p-20 flex flex-col md:flex-row items-center justify-between gap-12 relative overflow-hidden">
-          {/* Subtle Ambient Glow */}
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-[#1E3A8A]/30 blur-[100px] rounded-full pointer-events-none" />
-          
-          <div className="flex-1 relative z-10">
-            <div className="inline-block bg-[#3B82F6] text-black text-[9px] font-black uppercase px-2 py-1 rounded-sm mb-4 tracking-[0.2em] shadow-2xl">
-              Free for portfolio work
-            </div>
-            <h2 className="text-[#3B82F6] mb-4">The Debut Tape</h2>
-            <p className="text-[#0F172A]/70 text-lg mb-8 max-w-lg">
-              A full 4-week partnership. We handle beat licensing, recording, mixing, mastering, and the overall creative direction to build your first statement piece (4-track EP).
-            </p>
-            <div className="flex items-center gap-2 text-[#0F172A]/50 text-sm mb-8">
-              <ShieldCheck size={16} /> <span>Price upon consultation (£2,000 baseline)</span>
-            </div>
-            <Button 
-              onClick={() => handleCheckout('The Debut Tape')} 
-              disabled={isFull}
-            >
-              {isFull ? 'Currently Full' : 'Book A Consultation'}
-            </Button>
-          </div>
-          
-          <div className="relative z-10">
-             <div className="w-32 h-32 md:w-64 md:h-64 rounded-full border border-white/10 flex items-center justify-center animate-[spin_20s_linear_infinite]">
-                 <Disc3 size={80} className="text-[#0F172A]/20" />
-             </div>
-          </div>
+      <div className="max-w-7xl mx-auto relative z-10">
+        
+        {/* Selection Header */}
+        <div className="text-center mb-24">
+           <motion.div 
+             initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
+             className="inline-flex items-center gap-4 px-6 py-2 bg-[#EF4444]/5 border border-[#EF4444]/20 rounded-full mb-8"
+           >
+              <div className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
+              <span className="text-[10px] font-black uppercase tracking-[0.4em] text-[#EF4444]">Selection_Station_Live</span>
+           </motion.div>
+           <motion.h1 
+             initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}
+             className="text-6xl md:text-8xl font-display uppercase tracking-tighter m-0 italic leading-none"
+           >
+             CHOOSE_YOUR_SIGNAL
+           </motion.h1>
+           <motion.p 
+             initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
+             className="text-[11px] font-black text-white/20 uppercase tracking-[0.6em] mt-8"
+           >
+             Professional_Audio_Allocation_Grid
+           </motion.p>
         </div>
-      </section>
 
-      {/* Standard Services Grid */}
-      <section className="max-w-6xl mx-auto w-full">
-        <h3 className="mb-12 text-center text-[#0F172A]/40">À La Carte Engineering</h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {services.map((s, i) => (
-            <motion.div 
-              key={i}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.1, duration: 0.8, ease: "easeOut" }}
-              className={`mindwave-feature-card flex flex-col items-start ${s.shortCard ? 'self-start' : 'h-full'}`}
-            >
-              <div className="w-full flex justify-between items-start mb-6 border-b border-white/5 pb-6">
-                <h3 className="text-2xl">{s.title}</h3>
-                <div className="text-right">
-                  <span className="font-display text-[#0F172A]/30 text-sm tracking-tight line-through mr-3">{s.price}</span>
-                  <span className="font-display text-[#3B82F6] text-2xl tracking-tighter uppercase font-black">Free</span>
+        {/* Tactical Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
+           {packages.map((pkg, i) => (
+             <motion.div
+               key={pkg.id}
+               initial={{ opacity: 0, y: 30 }}
+               animate={{ opacity: 1, y: 0 }}
+               transition={{ delay: 0.3 + (i * 0.1) }}
+               className={`group relative p-10 bg-[#0E0E0E] border border-white/5 rounded-sm hover:border-[#EF4444]/40 transition-all duration-500 ${pkg.premium ? 'lg:scale-105 shadow-[0_40px_100px_rgba(239,68,68,0.1)] z-20' : 'z-10'}`}
+             >
+                {/* Visual Artifacts */}
+                <div className="absolute top-0 right-0 p-6 opacity-5 group-hover:opacity-20 transition-opacity">
+                   {pkg.icon}
                 </div>
-              </div>
-              
-              <div className={`text-[#0F172A]/60 mb-10 flex-1 leading-relaxed ${s.shortCard ? 'flex-none' : ''}`}>
-                {s.description}
-              </div>
-              
-              {s.isConsult ? (
-                <Button 
-                  onClick={() => handleCheckout(s.title)} 
-                  disabled={isFull}
-                  className="w-full py-4 text-xs"
+                
+                <div className="flex items-center gap-4 mb-2">
+                   <div className={`w-1.5 h-1.5 rounded-full ${pkg.color === 'red' ? 'bg-[#EF4444]' : pkg.color === 'blue' ? 'bg-blue-500' : 'bg-emerald-500'}`} />
+                   <span className="text-[10px] font-black text-white/30 uppercase tracking-widest">{pkg.type}</span>
+                </div>
+
+                <h3 className="text-3xl font-display uppercase tracking-tight italic mb-10 group-hover:text-[#EF4444] transition-colors">{pkg.title}</h3>
+                
+                <div className="mb-10 flex items-baseline gap-2">
+                   <span className="text-5xl font-black uppercase tracking-tighter italic">{pkg.price}</span>
+                   <span className="text-[10px] font-black text-white/10 uppercase tracking-widest">/ Per_Signal</span>
+                </div>
+
+                <p className="text-[12px] font-bold text-white/40 leading-relaxed uppercase tracking-widest mb-10 min-h-[60px]">
+                   {pkg.description}
+                </p>
+
+                <div className="space-y-4 mb-12 border-t border-white/5 pt-10">
+                   {pkg.features.map((f, idx) => (
+                     <div key={idx} className="flex items-center gap-6 group/feat">
+                        <div className="w-1.5 h-1.5 border border-white/20 group-hover/feat:border-[#EF4444] transition-colors" />
+                        <span className="text-[10px] font-black uppercase tracking-widest text-white/20 group-hover/feat:text-white transition-colors">{f}</span>
+                     </div>
+                   ))}
+                </div>
+
+                <button 
+                  onClick={() => handleSelectPackage(pkg.id)}
+                  className={`w-full py-6 font-black uppercase tracking-[0.5em] text-[11px] rounded-sm transition-all relative overflow-hidden flex items-center justify-center gap-3 ${
+                    pkg.premium 
+                      ? 'bg-[#EF4444] text-white shadow-[0_20px_40px_rgba(239,68,68,0.2)] hover:scale-[1.02]' 
+                      : 'bg-white/5 text-white/40 hover:bg-white/10 hover:text-white'
+                  }`}
                 >
-                  {isFull ? 'Currently Full' : 'Request Consultation'}
-                </Button>
-              ) : (
-                <Button 
-                  onClick={() => handleCheckout(s.title)} 
-                  disabled={isFull}
-                  className="w-full py-4 text-xs"
-                >
-                  {isFull ? 'Currently Full' : 'Order Now'}
-                </Button>
-              )}
-            </motion.div>
-          ))}
+                   ALLOCATE_NODE
+                   <ChevronRight size={14} className="group-hover:translate-x-1 transition-transform" />
+                </button>
+             </motion.div>
+           ))}
         </div>
 
-        {/* Waitlist Bridge */}
-        {isFull && (
-          <motion.div 
-            initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-            className="mt-16 w-full max-w-2xl mx-auto flex flex-col items-center justify-center text-center p-8 rounded-2xl border border-white/5 bg-white/[0.02]"
-          >
-            <Lock size={24} className="text-[#3B82F6]/40 mb-4" />
-            <h4 className="text-[#0F172A] font-bold uppercase tracking-widest mb-3">Capacity Reached</h4>
-            <p className="text-[#0F172A]/40 text-sm leading-relaxed mb-6">
-              To ensure every project receives maximum technical attention and sonic precision, I only accept 3 clients per fortnight.
-            </p>
-            <Link to="/login" className="px-6 py-3 rounded-xl border border-[#3B82F6]/20 text-[#3B82F6] text-xs font-black uppercase tracking-widest hover:bg-[#3B82F6]/10 transition-colors">
-              Join Waitlist
-            </Link>
-          </motion.div>
-        )}
-      </section>
+        {/* Protocol Footer */}
+        <div className="mt-32 border-t border-white/5 pt-20 flex flex-col md:flex-row items-center justify-between gap-12 opacity-40 hover:opacity-100 transition-opacity">
+           <div className="flex items-center gap-12">
+              <div className="flex flex-col gap-2">
+                 <p className="text-[9px] font-black uppercase tracking-[0.4em] text-white/20">Operational_Status</p>
+                 <div className="flex items-center gap-2">
+                    <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    <span className="text-[10px] font-black uppercase tracking-[0.3em]">Accepting_Signals</span>
+                 </div>
+              </div>
+              <div className="flex flex-col gap-2 border-l border-white/10 pl-12">
+                 <p className="text-[9px] font-black uppercase tracking-[0.4em] text-white/20">Active_Nodes</p>
+                 <p className="text-[10px] font-black uppercase tracking-[0.3em]">{capacity}/3 Allotted</p>
+              </div>
+           </div>
+
+           <div className="flex items-center gap-8">
+              <div className="flex -space-x-3">
+                 {[1,2,3,4].map(i => (
+                    <div key={i} className="w-10 h-10 rounded-sm bg-[#111111] border border-white/10 flex items-center justify-center text-[9px] font-black text-white/20 uppercase tracking-tighter">NI</div>
+                 ))}
+              </div>
+              <p className="text-[9px] font-black uppercase tracking-[0.4em] text-white/20 text-right">Trusted_by_Active_Artists<br/>Global_Signal_Network</p>
+           </div>
+        </div>
+
+      </div>
+
+      {/* Floating Artifacts */}
+      <div className="absolute top-[20%] -left-20 w-80 h-80 opacity-5 pointer-events-none">
+         <Disc3 size={320} className="animate-[spin_40s_linear_infinite]" />
+      </div>
+      <div className="absolute bottom-[20%] -right-20 w-80 h-80 opacity-5 pointer-events-none">
+         <FolderSync size={320} className="animate-[pulse_10s_ease-in-out_infinite]" />
+      </div>
 
     </div>
   );

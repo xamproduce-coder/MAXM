@@ -253,8 +253,9 @@ export default function DemoDashboard() {
   };
 
   const formatTime = (seconds) => {
+    if (!seconds) return '0:00';
     const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
+    const secs = Math.floor(seconds % 60);
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
@@ -270,34 +271,86 @@ export default function DemoDashboard() {
   return (
     <div className="flex h-screen bg-[#0A0A0A] text-white overflow-hidden selection:bg-[#EF4444]/30">
       
-      {/* 1. Main Content Stack */}
-      <div className="flex-1 flex flex-col min-w-0 z-10 relative">
-        <div className="h-28 shrink-0" />
+      {/* 1. VAULT_TASKBAR (LEFT SIDEBAR) */}
+      <aside className="w-[80px] hover:w-[280px] bg-[#0E0E0E] border-r border-white/5 flex flex-col transition-all duration-500 group/sidebar z-[110] relative">
+         <div className="h-28 shrink-0 flex items-center justify-center border-b border-white/5 bg-[#111111]">
+            <div className="w-10 h-10 rounded-sm bg-[#EF4444]/10 border border-[#EF4444]/20 flex items-center justify-center text-[#EF4444]">
+               <Folder size={18} />
+            </div>
+         </div>
+         
+         <div className="flex-1 overflow-y-auto custom-scrollbar py-6">
+            <div className="px-5 mb-6 text-[9px] font-black uppercase tracking-[0.3em] text-white/20 opacity-0 group-hover/sidebar:opacity-100 transition-opacity">
+               Vault_Storage
+            </div>
+            {(vaultFolders || []).map((f) => (
+              <button 
+                key={f.id} 
+                onClick={() => {
+                  setDrilldownFolderId(f.id);
+                  setActiveTab('vault');
+                }}
+                className={`w-full flex items-center gap-6 px-7 py-5 transition-all group/item relative ${
+                  drilldownFolderId === f.id ? 'bg-[#EF4444]/10 text-white' : 'text-white/20 hover:bg-white/[0.03] hover:text-white'
+                }`}
+              >
+                 <Folder 
+                   size={22} 
+                   className={`shrink-0 transition-transform ${drilldownFolderId === f.id ? 'text-[#EF4444]' : 'group-hover/item:scale-110'}`} 
+                 />
+                 <span className="text-[10px] font-black uppercase tracking-[0.3em] truncate opacity-0 group-hover/sidebar:opacity-100 transition-opacity whitespace-nowrap">
+                   {f.name}
+                 </span>
+                 {drilldownFolderId === f.id && (
+                   <div className="absolute left-0 w-[3px] h-8 bg-[#EF4444] rounded-r-full shadow-[0_0_15px_rgba(239,68,68,0.8)]" />
+                 )}
+              </button>
+            ))}
 
-        <main className="flex-1 overflow-hidden relative p-10 flex flex-col">
+            <button 
+              onClick={handleCreateFolder}
+              className="w-full mt-4 flex items-center gap-6 px-7 py-5 text-white/10 hover:text-[#EF4444] group/add transition-colors border-t border-white/[0.02]"
+            >
+               <Plus size={22} className="shrink-0 group-hover/add:rotate-90 transition-transform" />
+               <span className="text-[9px] font-black uppercase tracking-[0.3em] opacity-0 group-hover/sidebar:opacity-100 transition-opacity whitespace-nowrap">
+                 Init_New_Folder
+               </span>
+            </button>
+         </div>
+
+         <div className="p-6 border-t border-white/5 opacity-0 group-hover/sidebar:opacity-100 transition-opacity text-center">
+            <div className="p-4 bg-black rounded-sm border border-white/5 inline-block w-full">
+                <p className="text-[8px] font-black text-white/20 uppercase tracking-widest mb-2">Node_Status</p>
+                <div className="flex items-center justify-center gap-2">
+                   <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                   <span className="text-[9px] font-black uppercase tracking-widest">Connected</span>
+                </div>
+            </div>
+         </div>
+      </aside>
+
+      {/* 2. Main Terminal Content */}
+      <div className="flex-1 flex flex-col min-w-0 z-10 relative">
+        <div className="h-28 shrink-0 border-b border-white/[0.02]" />
+
+        <main className="flex-1 overflow-hidden relative p-12 flex flex-col">
           <AnimatePresence mode="wait">
             
-            {/* MASTERS LEDGER (RE-SOLDERED) */}
+            {/* TAB: MASTERS (Project Stream) */}
             {activeTab === 'masters' && (
-              <motion.div key="masters" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="max-w-[1200px] mx-auto w-full h-full flex flex-col overflow-hidden">
-                <div className="flex items-center justify-between mb-12">
-                   <h2 className="text-3xl font-display uppercase tracking-tight m-0 italic">PROJECT_ALBUM</h2>
-                   <div className="flex items-center gap-4">
-                      <div className="bg-[#111111] border border-white/5 rounded-full flex items-center gap-3 px-4 py-2">
-                         <div className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
-                         <span className="text-[10px] font-black uppercase tracking-widest text-white/60">{(orders || []).length} ACTIVE NODES</span>
-                      </div>
-                      <button 
-                        onClick={() => setShowMixRequestModal(true)}
-                        className="px-10 py-5 bg-[#EF4444] text-white rounded-sm font-black text-[12px] uppercase tracking-[0.4em] shadow-[0_20px_50px_rgba(239,68,68,0.4)] hover:scale-[1.05] active:scale-[0.98] transition-all flex items-center gap-3 border border-white/10"
-                      >
-                        <Zap size={18} className="animate-pulse" /> NEW_PROJECT
-                      </button>
-                   </div>
+              <motion.div key="masters" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="max-w-[1400px] mx-auto w-full h-full flex flex-col overflow-hidden">
+                <div className="flex items-center justify-between mb-12 shrink-0">
+                    <div>
+                       <h2 className="text-3xl font-display uppercase tracking-tight m-0 italic flex items-center gap-4">
+                          PROJECT_ALBUM
+                          <span className="text-[10px] font-black text-emerald-500 border border-emerald-500/20 px-3 py-1 bg-emerald-500/5 rounded-sm not-italic tracking-[0.3em]">FINALIZED_NODES</span>
+                       </h2>
+                       <p className="text-[10px] font-black text-white/20 mt-3 uppercase tracking-[0.4em]">Broadcast-ready_Artifact_Ledger</p>
+                    </div>
                 </div>
 
-                <div className="perona-card p-0 bg-[#0A0A0A] border-white/5 rounded-sm overflow-hidden shadow-2xl">
-                   <div className="grid grid-cols-12 gap-4 px-10 py-6 bg-[#111111] border-b border-white/5 text-[9px] font-black uppercase tracking-[0.4em] text-white/20">
+                <div className="perona-card p-0 bg-[#0A0A0A] border-white/5 rounded-sm overflow-hidden shadow-2xl flex-1 flex flex-col min-h-0">
+                   <div className="grid grid-cols-12 gap-4 px-10 py-6 bg-[#111111] border-b border-white/5 text-[9px] font-black uppercase tracking-[0.4em] text-white/20 shrink-0">
                       <div className="col-span-1">STATE</div>
                       <div className="col-span-4 pl-4">OBJECT_ID</div>
                       <div className="col-span-2">TIMESTAMP</div>
@@ -309,88 +362,48 @@ export default function DemoDashboard() {
                       {(orders || []).map((o) => {
                         const style = getStatusStyle(o.status);
                         return (
-                          <React.Fragment key={o.id}>
-                            <div 
-                              onClick={() => setExpandedOrderId(expandedOrderId === o.id ? null : o.id)}
-                              className={`grid grid-cols-12 gap-4 px-10 py-8 items-center cursor-pointer border-b border-white/[0.03] hover:bg-white/[0.02] transition-colors group ${expandedOrderId === o.id ? 'bg-white/[0.03]' : ''}`}
-                            >
-                               <div className="col-span-1 flex justify-center">
-                                  <div className={`w-5 h-5 rounded-sm flex items-center justify-center ${style.bg} border ${style.border} text-[${style.color}]`}>
-                                     {style.icon}
-                                  </div>
-                               </div>
-                               <div className="col-span-4 flex items-center gap-6 pl-4">
-                                  <div className="w-12 h-12 bg-black border border-white/5 rounded-sm flex items-center justify-center">
-                                     <Disc3 size={20} className="text-white/10 group-hover:text-[#EF4444] transition-colors" />
-                                  </div>
-                                  <div>
-                                     <p className="text-[11px] font-black uppercase tracking-widest text-white group-hover:text-[#EF4444] transition-colors">{o.projectName}</p>
-                                     <p className="text-[8px] font-black uppercase tracking-widest text-white/20 mt-1.5">{o.artistName}</p>
-                                  </div>
-                               </div>
-                               <div className="col-span-2 text-[10px] font-black text-white/20 tracking-widest uppercase">
-                                  {o.createdAt?.seconds ? new Date(o.createdAt.seconds * 1000).toLocaleDateString() : 'REALTIME'}
+                          <div 
+                            key={o.id}
+                            onClick={() => setExpandedOrderId(expandedOrderId === o.id ? null : o.id)}
+                            className={`grid grid-cols-12 gap-4 px-10 py-8 items-center cursor-pointer border-b border-white/[0.03] hover:bg-white/[0.02] transition-colors group ${expandedOrderId === o.id ? 'bg-white/[0.03]' : ''}`}
+                          >
+                             <div className="col-span-1 flex justify-center">
+                                <div className={`w-5 h-5 rounded-sm flex items-center justify-center ${style.bg} border ${style.border} text-[${style.color}]`}>
+                                   {style.icon}
                                 </div>
-                               <div className="col-span-2 text-center text-[10px] font-black tabular-nums text-white/40 tracking-widest uppercase">
-                                  {o.status === 'Finalized' ? '1 MASTER' : 'PROCESSING'}
-                               </div>
-                               <div className="col-span-3 text-right flex justify-end gap-3">
-                                  {o.status === 'Finalized' || o.masterUrl ? (
-                                    <a href={o.masterUrl || '#'} download className="px-6 py-3 bg-[#10B981] text-white rounded-sm font-black text-[9px] uppercase tracking-widest shadow-lg shadow-emerald-950/20 hover:scale-[1.02] transition-transform">DOWNLOAD</a>
-                                  ) : (
-                                    <button 
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setReviewTrack(o);
-                                        setActiveTab('review');
-                                        if (o.masterUrl) {
-                                          handleTogglePlay(o.masterUrl);
-                                        }
-                                      }}
-                                      className="px-6 py-3 bg-[#EF4444]/10 text-[#EF4444] border border-[#EF4444]/20 rounded-sm font-black text-[9px] uppercase tracking-widest hover:bg-[#EF4444] hover:text-white transition-all shadow-lg"
-                                    >
-                                      REQUEST CHANGES
-                                    </button>
-                                  )}
-                               </div>
-                            </div>
-
-                            {/* Revision Player Integrated */}
-                            <AnimatePresence>
-                               {expandedOrderId === o.id && (
-                                  <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden bg-black/60 border-b border-white/5">
-                                     <div className="p-10">
-                                        {o.status === 'Review Required' || o.masterUrl ? (
-                                          <div className="w-full bg-[#111111] border border-white/5 p-8 rounded-sm">
-                                             <div className="flex items-center gap-8 mb-10">
-                                                <button onClick={() => setPlaying(!playing)} className="w-14 h-14 bg-[#EF4444] text-white flex items-center justify-center rounded-sm">
-                                                   {playing ? <Pause size={24} fill="currentColor" /> : <Play size={24} fill="currentColor" />}
-                                                </button>
-                                                <div className="flex-1 h-[2px] bg-white/10 relative">
-                                                   <div className="absolute top-0 left-0 h-full bg-[#EF4444]" style={{ width: '45%' }} />
-                                                </div>
-                                                <span className="text-xl font-display font-black tabular-nums">01:42</span>
-                                             </div>
-                                             <div className="flex items-center justify-between">
-                                                <h3 className="text-xs font-black uppercase tracking-[0.4em] text-white/20">SIGNAL_PATH: {o.projectName}_MASTER.WAV</h3>
-                                                <button 
-                                                   onClick={() => handleAddRevision(o.id)}
-                                                   className="text-[10px] font-black text-[#EF4444] uppercase tracking-widest hover:brightness-125 transition-all"
-                                                 >
-                                                   ADD PROTOCOL PIN +
-                                                </button>
-                                             </div>
-                                          </div>
-                                        ) : (
-                                          <div className="text-center py-10">
-                                             <p className="text-[10px] font-black text-white/10 uppercase tracking-[0.6em]">WAITING FOR ENGINEER DISPATCH...</p>
-                                          </div>
-                                        )}
-                                     </div>
-                                  </motion.div>
-                               )}
-                            </AnimatePresence>
-                          </React.Fragment>
+                             </div>
+                             <div className="col-span-4 flex items-center gap-6 pl-4">
+                                <div className="w-12 h-12 bg-black border border-white/5 rounded-sm flex items-center justify-center">
+                                   <Disc3 size={20} className="text-white/10 group-hover:text-[#EF4444] transition-colors" />
+                                </div>
+                                <div>
+                                   <p className="text-[11px] font-black uppercase tracking-widest text-white group-hover:text-[#EF4444] transition-colors">{o.projectName}</p>
+                                   <p className="text-[8px] font-black uppercase tracking-widest text-white/20 mt-1.5">{o.artistName}</p>
+                                </div>
+                             </div>
+                             <div className="col-span-2 text-[10px] font-black text-white/20 tracking-widest uppercase">
+                                {o.createdAt?.seconds ? new Date(o.createdAt.seconds * 1000).toLocaleDateString() : 'REALTIME'}
+                              </div>
+                             <div className="col-span-2 text-center text-[10px] font-black tabular-nums text-white/40 tracking-widest uppercase">
+                                {o.status === 'Finalized' ? '1 MASTER' : 'PROCESSING'}
+                             </div>
+                             <div className="col-span-3 text-right flex justify-end gap-3">
+                                {o.status === 'Finalized' || o.masterUrl ? (
+                                  <a href={o.masterUrl || '#'} download className="px-6 py-3 bg-[#10B981] text-white rounded-sm font-black text-[9px] uppercase tracking-widest shadow-lg shadow-emerald-950/20 hover:scale-[1.02] transition-transform">DOWNLOAD</a>
+                                ) : (
+                                  <button 
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setReviewTrack(o);
+                                      setActiveTab('review');
+                                    }}
+                                    className="px-6 py-3 bg-[#EF4444]/10 text-[#EF4444] border border-[#EF4444]/20 rounded-sm font-black text-[9px] uppercase tracking-widest hover:bg-[#EF4444] hover:text-white transition-all shadow-lg"
+                                  >
+                                    REQUEST CHANGES
+                                  </button>
+                                )}
+                             </div>
+                          </div>
                         );
                       })}
                    </div>
@@ -398,355 +411,230 @@ export default function DemoDashboard() {
               </motion.div>
             )}
 
-            {/* VAULT NODE: FOLDER GRID VIEW */}
-            {activeTab === 'vault' && !drilldownFolderId && (
-              <motion.div key="vault" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="max-w-[1200px] mx-auto w-full h-full flex flex-col overflow-hidden px-2 pb-10">
-                 <div className="flex flex-col lg:flex-row items-stretch gap-10 mt-8 flex-1 min-h-0">
-                    {/* Main Folders Area - Scrollable Zone */}
-                    <div className="flex-1 w-full min-w-0 h-full overflow-y-auto custom-scrollbar pr-4">
-                       <div className="flex items-center justify-between mb-8">
-                         <h2 className="text-3xl font-display uppercase tracking-tight m-0 italic">VAULT_STORAGE</h2>
-                         <div className="flex items-center gap-4">
-                           <div className="flex items-center bg-[#111111] p-1 rounded-sm border border-white/5">
-                              <button 
-                                onClick={() => setVaultViewMode('list')} 
-                                className={`p-2 rounded-sm transition-colors ${vaultViewMode === 'list' ? 'bg-[#EF4444] text-white' : 'text-white/40 hover:text-white'}`}
-                              >
-                                <LayoutList size={16} />
-                              </button>
-                              <button 
-                                onClick={() => setVaultViewMode('grid')} 
-                                className={`p-2 rounded-sm transition-colors ${vaultViewMode === 'grid' ? 'bg-[#EF4444] text-white' : 'text-white/40 hover:text-white'}`}
-                              >
-                                <LayoutGrid size={16} />
-                              </button>
-                           </div>
-                           <button onClick={handleCreateFolder} className="px-8 py-3 bg-[#EF4444] text-white font-black text-[10px] uppercase tracking-[0.2em] rounded-sm hover:brightness-110 transition-all shadow-xl shadow-red-950/20">
-                              CREATE_NEW_FOLDER
-                           </button>
-                         </div>
-                       </div>
-                       
-                       <div className={vaultViewMode === 'grid' ? "grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6" : "flex flex-col gap-4"}>
-                          {(vaultFolders || []).length > 0 ? (vaultFolders || []).map((f) => (
-                            <div 
-                              key={f.id} 
-                              onClick={() => setSelectedFolderId(f.id)}
-                              onDoubleClick={() => setDrilldownFolderId(f.id)}
-                              className={`bg-[#111111] border ${selectedFolderId === f.id ? 'border-[#EF4444] shadow-lg shadow-red-500/10' : 'border-white/5'} hover:border-[#EF4444]/60 cursor-pointer transition-all group rounded-sm shadow-xl ${
-                                vaultViewMode === 'list' 
-                                  ? 'flex items-center justify-between p-6'
-                                  : 'p-8 flex flex-col'
-                              }`}
-                            >
-                               <div className={`flex ${vaultViewMode === 'list' ? 'items-center gap-6' : 'flex-col'}`}>
-                                  <Folder size={vaultViewMode === 'list' ? 24 : 32} className="text-white/20 group-hover:text-[#EF4444] transition-colors" />
-                                  <div>
-                                     <h3 className={`font-black uppercase tracking-widest text-white group-hover:text-[#EF4444] transition-colors ${vaultViewMode === 'list' ? 'text-xs' : 'text-sm mt-4'}`}>{f.name}</h3>
-                                     {vaultViewMode === 'grid' && (
-                                        <p className="text-[10px] font-bold uppercase text-white/40 mt-2">{(vaultAssets || []).filter(a => a.folderId === f.id).length} FILES</p>
-                                     )}
-                                  </div>
-                               </div>
-                               {vaultViewMode === 'list' && (
-                                  <div className="flex items-center gap-8">
-                                     <p className="text-[10px] font-bold uppercase text-white/40">{(vaultAssets || []).filter(a => a.folderId === f.id).length} FILES</p>
-                                     <ChevronRight size={16} className="text-white/20 group-hover:text-[#EF4444] transition-transform group-hover:translate-x-1" />
-                                  </div>
-                               )}
-                            </div>
-                          )) : (
-                            <div className="col-span-full py-20 text-center border border-dashed border-white/5 rounded-sm">
-                               <p className="text-[10px] font-black text-white/10 uppercase tracking-[0.6em]">NO_FOLDERS_FOUND. INITIALIZE_STORAGE_NODE.</p>
-                            </div>
-                          )}
-                       </div>
-                       
-
+            {/* TAB: CONSOLE_CENTRE (Stems) */}
+            {activeTab === 'vault' && (
+              <motion.div key="console" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="max-w-[1400px] mx-auto w-full h-full flex flex-col overflow-hidden pb-12">
+                 
+                 <div className="flex items-center justify-between mb-10 shrink-0">
+                    <div>
+                       <h2 className="text-3xl font-display uppercase tracking-tight m-0 italic flex items-center gap-4">
+                          {drilldownFolderId 
+                             ? (vaultFolders.find(f => f.id === drilldownFolderId)?.name || 'ACTIVE_NODE') 
+                             : 'CONSOLE_CENTRE'}
+                          <span className="text-[10px] font-black text-[#EF4444] border border-[#EF4444]/20 px-3 py-1 bg-[#EF4444]/5 rounded-sm not-italic tracking-[0.3em]">LIVE_SIGNAL</span>
+                       </h2>
+                       <p className="text-[10px] font-black text-white/20 mt-3 uppercase tracking-[0.4em]">Multi-track_Stem_Allocation_Grid</p>
                     </div>
 
-                    {/* EXCLUSIVE IN-HOUSE STUDIO PROTOCOL - RIGHT SIDEBAR */}
-                    <div className="w-full lg:w-[350px] xl:w-[380px] shrink-0 bg-[#0A0A0A] border-l border-white/5 p-12 rounded-sm shadow-2xl sticky top-0 h-full flex flex-col justify-between overflow-hidden">
-                       <div className="flex flex-col flex-1 overflow-y-auto custom-scrollbar pr-2">
-                          <div className="mb-14">
-                             <div className="flex items-center gap-3 mb-5">
-                                <Shield size={14} className="text-[#EF4444]" />
-                                <h3 className="text-[10px] font-black text-[#EF4444] uppercase tracking-[0.5em]">Exclusive_In_House</h3>
-                             </div>
-                             <h2 className="text-2xl font-display font-black uppercase text-white tracking-tighter leading-none italic">Studio_Engine_v.1</h2>
-                             <p className="text-[10px] font-bold text-white/30 uppercase tracking-[0.2em] mt-5 leading-relaxed">
-                                Our bespoke signal path is optimized for <span className="text-white/60">radio-ready translation</span> and <span className="text-white/60">commercial impact</span>. 
-                                Adherence to these protocols ensures your track passes through our high-fidelity analog bridge without artifacts.
-                             </p>
-                          </div>
-
-                          <div className="space-y-16">
-                             {/* STEP 01 */}
-                             <div className="relative border-l border-white/10 pl-8 space-y-4">
-                                <div className="absolute top-0 -left-[18px] w-9 h-9 bg-[#111111] text-[#EF4444] font-black text-[11px] flex items-center justify-center border border-white/5 rounded-sm shadow-xl">01</div>
-                                <div className="space-y-2">
-                                   <h4 className="text-[12px] font-black uppercase text-white tracking-widest">Frequency Separation</h4>
-                                   <p className="text-[9.5px] font-bold text-white/30 uppercase tracking-[0.1em] leading-relaxed">
-                                      Isolate stems by frequency band. High-fidelity containment prevents cross-talk and ensures <span className="text-white/60">transparent mix depth</span> in the final master.
-                                   </p>
-                                </div>
-                             </div>
-
-                             {/* STEP 02 */}
-                             <div className="relative border-l border-white/10 pl-8 space-y-4">
-                                <div className="absolute top-0 -left-[18px] w-9 h-9 bg-[#111111] text-[#EF4444] font-black text-[11px] flex items-center justify-center border border-white/5 rounded-sm shadow-xl">02</div>
-                                <div className="space-y-2">
-                                   <h4 className="text-[12px] font-black uppercase text-white tracking-widest">Metadata Precision</h4>
-                                   <p className="text-[9.5px] font-bold text-white/30 uppercase tracking-[0.1em] leading-relaxed">
-                                      Accurate nomenclature allows our engineering core to apply <span className="text-[#EF4444]">bespoke processing chains</span> tailored to your specific sonic identity.
-                                   </p>
-                                </div>
-                             </div>
-
-                             {/* STEP 03 */}
-                             <div className="relative border-l border-white/10 pl-8 space-y-4">
-                                <div className="absolute top-0 -left-[18px] w-9 h-9 bg-[#111111] text-[#EF4444] font-black text-[11px] flex items-center justify-center border border-white/5 rounded-sm shadow-xl">03</div>
-                                <div className="space-y-2">
-                                   <h4 className="text-[12px] font-black uppercase text-white tracking-widest">Transient Integrity</h4>
-                                   <p className="text-[9.5px] font-bold text-white/30 uppercase tracking-[0.1em] leading-relaxed">
-                                      Synchronous 0:00 alignment is mandatory. Preserves initial attack transients and <span className="text-white/60">phase-coherent punch</span> for maximum club impact.
-                                   </p>
-                                </div>
-                             </div>
-
-                             {/* THE PRODUCT SPECS */}
-                             <div className="pt-10 border-t border-white/[0.03] space-y-6">
-                                <h5 className="text-[9px] font-black text-[#EF4444] uppercase tracking-[0.4em]">Engine_Artifact_Specs:</h5>
-                                <div className="grid grid-cols-2 gap-y-4 gap-x-6">
-                                   <div className="space-y-1">
-                                      <p className="text-[10px] font-black text-white tracking-widest uppercase">96kHz / 32-Bit</p>
-                                      <p className="text-[8px] font-bold text-white/20 uppercase tracking-widest">High-Res Capture</p>
-                                   </div>
-                                   <div className="space-y-1">
-                                      <p className="text-[10px] font-black text-white tracking-widest uppercase">-9 LUFS Integrated</p>
-                                      <p className="text-[8px] font-bold text-white/20 uppercase tracking-widest">Commercially Competitive</p>
-                                   </div>
-                                   <div className="space-y-1">
-                                      <p className="text-[10px] font-black text-white tracking-widest uppercase">Linear Phase</p>
-                                      <p className="text-[8px] font-bold text-white/20 uppercase tracking-widest">Total Transparency</p>
-                                   </div>
-                                   <div className="space-y-1">
-                                      <p className="text-[10px] font-black text-white tracking-widest uppercase">Analog Glue</p>
-                                      <p className="text-[8px] font-bold text-white/20 uppercase tracking-widest">SSL / Neve Hardware</p>
-                                   </div>
-                                </div>
-                             </div>
+                    <div className="flex items-center gap-6">
+                       <div className="p-8 border border-dashed border-white/5 rounded-sm bg-[#111111]/40 flex items-center gap-6 group hover:border-[#EF4444]/20 transition-all cursor-pointer relative overflow-hidden">
+                          <input type="file" multiple className="absolute inset-0 opacity-0 cursor-pointer z-10" onChange={handleFileUpload} disabled={isUploading} />
+                          <Upload size={18} className="text-[#EF4444] group-hover:scale-110 transition-transform" />
+                          <div className="text-left">
+                             <p className="text-[10px] font-black uppercase text-white tracking-widest">Import_Signal</p>
+                             <p className="text-[8px] font-black uppercase text-white/20 tracking-widest mt-0.5">WAV / MP3 Handover</p>
                           </div>
                        </div>
+                       <button onClick={() => setShowMixRequestModal(true)} className="px-10 py-6 bg-[#EF4444] text-white font-black text-[12px] uppercase tracking-[0.4em] rounded-sm shadow-[0_20px_40px_rgba(239,68,68,0.3)] hover:-translate-y-1 transition-all border border-white/10 active:scale-[0.98]">
+                          SYNC_SESSION
+                       </button>
+                    </div>
+                 </div>
 
-                      <div className="mt-12 shrink-0">
-                         {/* Persistent / Pinned Mix Button Container */}
-                         <div className={`relative border-l p-8 space-y-4 transition-all duration-500 bg-[#EF4444]/5 ${selectedFolderId ? 'border-[#EF4444] bg-[#EF4444]/10' : 'border-white/10 opacity-30 grayscale'}`}>
-                            <div className={`absolute top-0 -left-[14px] w-7 h-7 font-black text-[10px] flex items-center justify-center border rounded-sm transition-all duration-500 ${
-                              selectedFolderId 
-                                ? 'bg-[#EF4444] text-white border-transparent shadow-[0_0_20px_rgba(239,68,68,0.4)]' 
-                                : 'bg-[#0A0A0A] text-white/20 border-white/10'
-                            }`}>04</div>
-                            
-                            <div className="space-y-2">
-                               <h4 className={`text-[10px] font-black uppercase tracking-widest transition-colors ${selectedFolderId ? 'text-[#EF4444]' : 'text-white/40'}`}>SIGNAL_DISPATCH</h4>
-                               <p className={`text-[9px] font-bold uppercase tracking-[0.1em] leading-relaxed transition-colors ${selectedFolderId ? 'text-white/80' : 'text-white/20'}`}>
-                                  Hold to execute studio allocation. final node handover to engine.
-                                </p>
-                            </div>
+                 {/* Console Layer Grid */}
+                 <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-y-auto custom-scrollbar pr-2 pb-12">
+                    <div className="grid grid-cols-12 gap-10 px-10 py-4 bg-[#111111] border-b border-white/5 text-[9px] font-black uppercase tracking-[0.5em] text-white/20 shrink-0 rounded-t-sm">
+                       <div className="col-span-5">SIGNAL_SOURCE (STEM)</div>
+                       <div className="col-span-2 text-center">ANALYTICS</div>
+                       <div className="col-span-2 text-center">METERING</div>
+                       <div className="col-span-3 text-right pr-6">SIGNAL_MODULATION</div>
+                    </div>
 
-                            <HoldToConfirmButton 
-                              onConfirm={() => navigate('/services')} 
-                              disabled={!selectedFolderId}
-                            />
+                    <div className="space-y-2">
+                       {(vaultAssets || []).filter(a => a.folderId === (drilldownFolderId || 'root')).length > 0 ? (
+                         (vaultAssets || []).filter(a => a.folderId === (drilldownFolderId || 'root')).map((stem, idx) => (
+                           <div 
+                             key={stem.id} 
+                             className="grid grid-cols-12 gap-10 px-10 py-6 items-center bg-[#111111]/40 border border-white/5 hover:border-[#EF4444]/30 hover:bg-white/[0.02] transition-all group/stem rounded-sm relative overflow-hidden"
+                           >
+                              <div className="absolute left-0 top-0 bottom-0 w-[4px] bg-white/5 group-hover/stem:bg-[#EF4444] transition-colors" />
+
+                              <div className="col-span-5 flex items-center gap-8">
+                                 <div className="w-14 h-14 bg-black border border-white/5 rounded-sm flex items-center justify-center relative">
+                                    <FileAudio size={20} className="text-white/10 group-hover/stem:text-[#EF4444] transition-colors" />
+                                    <span className="absolute -bottom-2 -left-2 text-[8px] font-black bg-black border border-white/5 text-white/20 px-1.5 py-0.5 rounded-sm">0{idx + 1}</span>
+                                 </div>
+                                 <div className="flex-1 min-w-0">
+                                    <input 
+                                       type="text" 
+                                       defaultValue={stem.name}
+                                       className="bg-transparent border-none text-[13px] font-black uppercase tracking-widest text-white group-hover/stem:text-[#EF4444] transition-colors w-full focus:outline-none focus:text-[#EF4444]"
+                                    />
+                                    <div className="flex items-center gap-4 mt-2">
+                                       <span className="text-[8px] font-black text-white/15 uppercase tracking-widest">DRY_SIGNAL</span>
+                                       <div className="w-1 h-1 rounded-full bg-white/5" />
+                                       <span className="text-[8px] font-black text-white/15 uppercase tracking-widest">{(stem.size / (1024*1024)).toFixed(1)}MB</span>
+                                    </div>
+                                 </div>
+                              </div>
+
+                              <div className="col-span-2 flex flex-col items-center gap-1">
+                                 <p className="text-[10px] font-black text-white/60 tabular-nums uppercase tracking-widest">{stem.type?.split('/')[1] || 'WAV'}</p>
+                                 <div className="w-20 h-1 bg-white/5 rounded-full overflow-hidden">
+                                     <div className="h-full bg-[#EF4444]/40 w-full" />
+                                 </div>
+                              </div>
+
+                              <div className="col-span-2 flex justify-center">
+                                 <div className="flex items-end gap-[3px] h-6">
+                                    {[0.4, 0.7, 0.3, 0.9, 0.5, 0.8].map((h, i) => (
+                                      <motion.div 
+                                        key={i}
+                                        animate={{ height: playing && currentAudioUrl === stem.fileUrl ? [`${h*100}%`, `${h*40}%`, `${h*100}%`] : `15%` }}
+                                        transition={{ duration: 0.6, repeat: Infinity, delay: i * 0.1 }}
+                                        className="w-[4px] bg-[#EF4444]/30 rounded-t-full"
+                                      />
+                                    ))}
+                                 </div>
+                              </div>
+
+                              <div className="col-span-3 flex justify-end gap-3 items-center">
+                                 <button 
+                                   onClick={() => handleTogglePlay(stem.fileUrl)}
+                                   className={`w-12 h-12 rounded-sm border transition-all flex items-center justify-center ${
+                                     currentAudioUrl === stem.fileUrl && playing 
+                                       ? 'bg-[#EF4444] border-transparent text-white shadow-[0_0_20px_rgba(239,68,68,0.4)]' 
+                                       : 'bg-black border-white/5 text-white/40 hover:text-white hover:border-white/20'
+                                   }`}
+                                 >
+                                    {currentAudioUrl === stem.fileUrl && playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
+                                 </button>
+                                 <button className="px-6 py-3 rounded-sm border border-white/5 bg-white/[0.03] text-white/20 text-[9px] font-black uppercase tracking-widest hover:border-[#EF4444]/40 hover:text-[#EF4444] transition-all ml-4">
+                                    MODULATE
+                                 </button>
+                              </div>
+                           </div>
+                         ))
+                       ) : (
+                         <div className="py-40 text-center border border-dashed border-white/5 rounded-sm bg-[#111111]/20">
+                            <Upload size={40} className="mx-auto text-[#EF4444]/20 mb-6" />
+                            <p className="text-[10px] font-black text-white/10 uppercase tracking-[0.6em] mb-8">NO_SIGNALS_DETECTED_IN_THIS_NODE</p>
                          </div>
+                       )}
+                    </div>
+                 </div>
+              </motion.div>
+            )}
+
+            {/* TAB: REVIEW (Session Workspace) */}
+            {activeTab === 'review' && reviewTrack && (
+              <motion.div key="review" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="flex flex-col h-full w-full">
+                 <div className="flex items-center gap-6 mb-12 shrink-0">
+                     <button onClick={() => { setActiveTab('masters'); setReviewTrack(null); }} className="w-14 h-14 rounded-sm bg-white/5 border border-white/10 text-white/40 hover:text-[#EF4444] hover:bg-white/10 flex items-center justify-center transition-all">
+                       <ArrowLeft size={22} />
+                     </button>
+                     <div>
+                        <h2 className="text-3xl font-display uppercase tracking-tight text-white mb-0 italic">{reviewTrack.projectName}</h2>
+                        <p className="text-[10px] font-black text-[#EF4444] uppercase tracking-[0.4em] mt-2">Active_Signal_Critique</p>
+                     </div>
+                 </div>
+                 
+                 <div className="flex-1 flex gap-10 min-h-0">
+                    <div className="flex-1 flex flex-col bg-[#0A0A0A] border border-white/5 rounded-sm overflow-hidden shadow-2xl">
+                      <div className="px-8 py-8 border-b border-white/5 bg-[#111111] flex items-center gap-4 shrink-0">
+                        <Sparkles size={18} className="text-[#EF4444]" />
+                        <h3 className="text-xs font-black uppercase tracking-[0.3em] text-[#EF4444]">Signal_Modulation_Notes</h3>
+                      </div>
+                      <div className="flex-1 p-12 flex flex-col items-center justify-center relative bg-[#0E0E0E]">
+                        <textarea className="w-full max-w-2xl h-60 bg-black border border-white/10 rounded-sm p-8 resize-none text-[13px] font-bold text-white/90 placeholder:text-white/20 focus:outline-none focus:border-[#EF4444]/50 transition-colors custom-scrollbar leading-loose mx-auto shadow-inner" placeholder="INPUT_SIGNAL_DIRECTIVES..."></textarea>
+                        <button className="mt-12 px-20 py-8 bg-[#EF4444] text-white font-black uppercase tracking-[0.5em] text-[12px] rounded-sm hover:-translate-y-1.5 transition-all shadow-[0_25px_60px_rgba(239,68,68,0.4)] flex items-center gap-4 active:scale-[0.98] group">
+                           <Zap size={18} className="group-hover:animate-pulse" />
+                           COMMIT_MOD_PINS
+                        </button>
+                     </div>
+                    </div>
+                    
+                    <div className="w-[450px] shrink-0 flex flex-col bg-[#111111] border border-white/5 rounded-sm overflow-hidden shadow-xl">
+                      <div className="px-8 py-8 border-b border-white/5 bg-[#0A0A0A] shrink-0">
+                        <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-white/30">Protocol_Revision_Ledger</h3>
+                      </div>
+                      <div className="flex-1 overflow-y-auto custom-scrollbar p-8 space-y-6">
+                        <div className="p-8 rounded-sm border border-white/5 bg-black/40 relative">
+                          <div className="flex items-center justify-between mb-6">
+                            <span className="text-[11px] font-black tracking-[0.3em] text-[#EF4444] bg-[#EF4444]/10 border border-[#EF4444]/20 px-4 py-2 rounded-sm">01:42_REF</span>
+                            <span className="text-[9px] font-black text-white/20 uppercase tracking-[0.3em] bg-white/5 px-3 py-1.5 rounded-sm">PENDING</span>
+                          </div>
+                          <p className="text-[12px] font-bold text-white/70 leading-relaxed uppercase tracking-widest">The transient attack on the lead synth is too aggressive in the mid-range. needs softening.</p>
+                        </div>
                       </div>
                     </div>
                  </div>
               </motion.div>
             )}
 
-            {/* VAULT NODE: DRILLDOWN (FULL PAGE) */}
-            {activeTab === 'vault' && drilldownFolderId && (
-              <motion.div key="drilldown" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="flex flex-col h-full w-full pb-8">
-                 <div className="flex items-center justify-between mb-8 shrink-0 flex-wrap gap-4">
-                    <button onClick={() => setDrilldownFolderId(null)} className="px-5 py-3 border border-white/5 rounded-sm hover:bg-white/5 flex items-center gap-3 text-[10px] font-black uppercase tracking-[0.2em] transition-all text-white/60 hover:text-white">
-                       <ArrowLeft size={16}/> BACK_TO_VAULT
-                    </button>
-                    <button 
-                      onClick={() => setShowMixRequestModal(true)} 
-                      className="px-10 py-4 bg-[#EF4444] text-white font-black text-[12px] uppercase tracking-[0.4em] rounded-sm shadow-[0_15px_40px_rgba(239,68,68,0.3)] hover:-translate-y-1 hover:brightness-125 transition-all flex items-center gap-3 border border-white/10"
-                    >
-                       <Zap size={16} className="animate-pulse" />
-                       INITIALIZE MIX
-                    </button>
-                 </div>
-                 
-                 <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-8">
-                    {/* Left Column (Upload & Stems) */}
-                    <div className="flex-1 flex flex-col min-h-0 pr-0 lg:pr-2 overflow-y-auto custom-scrollbar">
-                       
-                       {/* Dismissible Engineer Tip */}
-                       <AnimatePresence>
-                         {showEngineerTip && (
-                           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="shrink-0 w-full mb-6 relative z-20">
-                             <div className="px-8 py-8 rounded-sm bg-[#EF4444]/10 border border-[#EF4444]/20 flex flex-col items-center justify-center text-center relative shadow-lg">
-                               <button onClick={() => setShowEngineerTip(false)} className="absolute right-4 top-4 text-[#EF4444]/50 hover:text-[#EF4444] transition-colors p-2 bg-black/20 rounded-sm hover:bg-black/40">
-                                 <X size={16} />
-                               </button>
-                               <h4 className="text-sm font-black uppercase tracking-tight text-[#EF4444] mb-3 flex items-center justify-center gap-2 w-full">
-                                 <Sparkles size={16} /> Ready for Engineering?
-                               </h4>
-                               <p className="text-xs font-black text-white/90 uppercase tracking-[0.15em] leading-loose w-full">
-                                 Once correctly organized and uploaded onto the grid below, click the <span className="text-[#EF4444] border-b border-[#EF4444]/30">'Send Mix Request'</span> button above to securely lock in your submission and alert the studio.
-                               </p>
-                             </div>
-                           </motion.div>
-                         )}
-                       </AnimatePresence>
-                       
-                       {/* Upload Area */}
-                       <div className="p-8 border border-dashed border-white/10 rounded-sm bg-[#111111] flex flex-col items-center justify-center text-center mb-6 shrink-0 relative overflow-hidden group transition-colors hover:bg-white/[0.02]">
-                         <div className="absolute inset-0 bg-[#EF4444]/5 opacity-0 group-hover:opacity-100 transition-opacity" />
-                         <Upload size={28} className="text-white/20 mb-3 group-hover:text-[#EF4444] transition-colors relative z-10" />
-                         <h4 className="text-xs font-black uppercase tracking-widest text-white/80 mb-2 relative z-10">Select or Drop Stems Here</h4>
-                         <p className="text-[10px] font-bold text-white/40 max-w-lg uppercase tracking-wider leading-relaxed relative z-10">
-                           Ensure all stems are exported at the identical sample rate, start accurately from 0:00, and are completely dry.
-                         </p>
-                         <input type="file" multiple className="absolute inset-0 opacity-0 cursor-pointer z-20" onChange={handleFileUpload} disabled={isUploading} />
-                       </div>
-                       
-                       {isUploading && (
-                         <div className="mb-6 w-full h-1 bg-[#111111] border border-white/5">
-                            <div className="h-full bg-[#EF4444]" style={{ width: `${uploadProgress}%` }} />
-                         </div>
-                       )}
-
-                       {/* Data Table */}
-                       <div className="flex-1 min-h-0 flex flex-col">
-                          <div className="w-full bg-[#0A0A0A] border border-white/5 flex flex-col font-mono text-[10px] uppercase tracking-widest shadow-xl overflow-hidden rounded-sm shrink-0">
-                             <div className="grid grid-cols-12 gap-4 px-6 py-4 border-b border-white/5 bg-[#111111] text-white/40 font-black shrink-0">
-                                <div className="col-span-8">Stem Name</div>
-                                <div className="col-span-4 text-right">Size</div>
-                             </div>
-                             <div className="divide-y divide-white/5">
-                                {(vaultAssets || []).map(a => (
-                                  <div key={a.id} className="grid grid-cols-12 gap-4 px-6 py-4 items-center hover:bg-white/[0.02] transition-colors">
-                                     <div className="col-span-8 flex items-center gap-4">
-                                        <FileAudio size={14} className="text-white/20" />
-                                        <span className="truncate">{a.name}</span>
-                                     </div>
-                                     <div className="col-span-4 text-right text-white/40">{(a.size / (1024*1024)).toFixed(2)} MB</div>
-                                  </div>
-                                ))}
-                                {(vaultAssets || []).length === 0 && (
-                                   <div className="p-10 text-center text-white/20">NO ASSETS UPLOADED YET</div>
-                                )}
-                             </div>
-                          </div>
-                       </div>
-                    </div>
-                    
-                    {/* Right Column (Project Notes Accordion) */}
-                    <div className="w-full lg:w-[320px] xl:w-[400px] shrink-0 flex flex-col bg-[#0A0A0A] border border-white/5 rounded-sm overflow-hidden shadow-xl lg:h-full">
-                       <button onClick={() => setShowNotes(!showNotes)} className="px-6 py-6 border-b border-white/5 bg-[#111111] hover:bg-white/[0.02] transition-colors w-full flex items-center justify-between group shrink-0">
-                         <div className="text-[#EF4444] font-black text-[11px] uppercase tracking-[0.2em] flex items-center gap-3">
-                           <FileText size={16} /> Project Notes
-                         </div>
-                         <ChevronRight size={16} className={`text-white/40 group-hover:text-white transition-transform duration-300 ${showNotes ? 'rotate-90 text-white' : ''}`} />
-                       </button>
-                       <AnimatePresence>
-                         {showNotes && (
-                           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="flex-1 overflow-y-auto custom-scrollbar flex flex-col min-h-0 bg-[#0E0E0E]">
-                             <div className="p-6 flex flex-col gap-8">
-                               <div className="flex flex-col gap-3">
-                                 <label className="text-[10px] font-black uppercase tracking-[0.2em] text-white/80">General Notes</label>
-                                 <textarea 
-                                   className="w-full h-40 bg-black border border-white/5 rounded-sm p-5 resize-none text-[11px] font-bold text-white/90 placeholder:text-white/20 focus:outline-none focus:border-[#EF4444]/50 transition-colors custom-scrollbar leading-relaxed" 
-                                   placeholder="Add creative direction, BPM/Key info, and any specific mixing requests for the engineer here..."
-                                   value={folderMetadata.notes}
-                                   onChange={(e) => setFolderMetadata(prev => ({ ...prev, notes: e.target.value }))}
-                                   onBlur={(e) => updateFolderNotes('notes', e.target.value)}
-                                 ></textarea>
-                               </div>
-                               <div className="flex flex-col gap-3">
-                                 <label className="text-[10px] font-black uppercase tracking-[0.2em] text-[#3B82F6] flex flex-col gap-1.5">
-                                   Reference Links
-                                   <span className="text-[8px] font-black tracking-widest text-[#3B82F6]/40">Drop Spotify, Apple Music, or YouTube links</span>
-                                 </label>
-                                 <textarea 
-                                   className="w-full h-32 bg-black border border-[#3B82F6]/20 rounded-sm p-5 resize-none text-[11px] font-bold text-[#3B82F6]/90 placeholder:text-[#3B82F6]/30 focus:outline-none focus:border-[#3B82F6] transition-colors custom-scrollbar leading-relaxed" 
-                                   placeholder="Paste URLs here..."
-                                   value={folderMetadata.referenceLinks}
-                                   onChange={(e) => setFolderMetadata(prev => ({ ...prev, referenceLinks: e.target.value }))}
-                                   onBlur={(e) => updateFolderNotes('referenceLinks', e.target.value)}
-                                 ></textarea>
-                               </div>
-                             </div>
-                           </motion.div>
-                         )}
-                       </AnimatePresence>
-                    </div>
-
-                 </div>
-              </motion.div>
-            )}
-
-            {/* REVIEW / REVISIONS PAGE (New Integration) */}
-            {activeTab === 'review' && reviewTrack && (
-              <motion.div key="review" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="flex flex-col h-full w-full pb-8">
-                 <div className="flex items-center gap-4 mb-10 shrink-0">
-                     <button onClick={() => { setActiveTab('masters'); setReviewTrack(null); }} className="w-12 h-12 rounded-sm bg-white/5 border border-white/10 text-white/40 hover:text-[#EF4444] hover:bg-white/10 flex items-center justify-center transition-all">
-                       <ArrowLeft size={20} />
-                     </button>
-                     <div>
-                       <h2 className="text-3xl font-display uppercase tracking-tight text-white mb-0 italic">{reviewTrack.projectName}</h2>
-                       <p className="text-[10px] font-black text-[#EF4444] uppercase tracking-[0.4em] mt-1">Review Session Active</p>
-                     </div>
-                 </div>
-                 
-                 <div className="flex-1 flex gap-8 min-h-0">
-                   {/* Left Column: Revision Input */}
-                   <div className="flex-1 flex flex-col bg-[#0A0A0A] border border-white/5 rounded-sm overflow-hidden shadow-2xl">
-                     <div className="px-8 py-6 border-b border-white/5 bg-[#111111] flex items-center gap-3 shrink-0">
-                       <Sparkles size={16} className="text-[#EF4444]" />
-                       <h3 className="text-xs font-black uppercase tracking-[0.2em] text-[#EF4444]">Submit Mix Notes</h3>
-                     </div>
-                     <div className="flex-1 p-10 flex flex-col items-center justify-center relative bg-[#0E0E0E]">
-                       <div className="w-full max-w-2xl text-center mb-8">
-                         <h4 className="text-[18px] font-black text-white tracking-tight mb-2 uppercase">Notice something to fix?</h4>
-                         <p className="text-[10px] font-black uppercase tracking-[0.2em] text-white/40">Your note will automatically attach to the global timeline's current position.</p>
-                       </div>
-                       <textarea className="w-full max-w-2xl h-40 bg-black border border-white/10 rounded-sm p-6 resize-none text-[12px] font-bold text-white/90 placeholder:text-white/20 focus:outline-none focus:border-[#EF4444]/50 transition-colors custom-scrollbar leading-loose mx-auto shadow-inner" placeholder="Example: Turn the kick drum up 2dB and widen the stereo synth slightly..."></textarea>
-                       <button className="mt-8 px-20 py-6 bg-[#EF4444] text-white font-black uppercase tracking-[0.4em] text-[11px] rounded-sm hover:-translate-y-1.5 transition-all shadow-[0_20px_50px_rgba(239,68,68,0.4)] flex items-center gap-3 active:scale-[0.98] group">
-                          <Zap size={16} className="group-hover:animate-pulse" />
-                          Commit Revision Note
-                       </button>
-                    </div>
-                   </div>
-                   
-                   {/* Right Column: Revision Ledger */}
-                   <div className="w-[400px] shrink-0 flex flex-col bg-[#111111] border border-white/5 rounded-sm overflow-hidden shadow-xl">
-                     <div className="px-6 py-6 border-b border-white/5 bg-[#0A0A0A] shrink-0">
-                       <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-white/50">Active Change Log</h3>
-                     </div>
-                     <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-4">
-                       <div className="p-6 rounded-sm border border-white/5 bg-black">
-                         <div className="flex items-center justify-between mb-4">
-                           <span className="text-[10px] font-black tracking-widest text-[#EF4444] bg-[#EF4444]/10 border border-[#EF4444]/20 px-3 py-1.5 rounded-sm">0:45</span>
-                           <span className="text-[8px] font-black text-white/30 uppercase tracking-[0.2em] bg-white/5 px-2 py-1 rounded-sm">PENDING</span>
-                         </div>
-                         <p className="text-[11px] font-bold text-white/80 leading-relaxed uppercase tracking-widest">The 808 is dropping out slightly here, can we boost the sub frequencies?</p>
-                       </div>
-                     </div>
-                   </div>
-                 </div>
-              </motion.div>
-            )}
-
           </AnimatePresence>
         </main>
+
+        {/* 3. GLOBAL_PLAYER (BOTTOM CONTROL STATION) */}
+        <div className="h-32 bg-[#0E0E0E] border-t border-white/5 z-[100] px-12 flex items-center justify-between shadow-[0_-20px_50px_rgba(0,0,0,0.5)] shrink-0 pr-[400px]">
+            <div className="flex items-center gap-12 w-[450px]">
+               <div className="flex items-center gap-8">
+                  <button className="text-white/20 hover:text-white transition-colors group">
+                    <ArrowLeft size={24} className="group-hover:-translate-x-1 transition-transform" />
+                  </button>
+                  <button 
+                    onClick={() => setPlaying(!playing)}
+                    className="w-16 h-16 rounded-full bg-white text-black flex items-center justify-center shadow-[0_0_40px_rgba(255,255,255,0.2)] hover:scale-105 active:scale-95 transition-all"
+                  >
+                     {playing ? <Pause size={32} fill="currentColor" /> : <Play size={32} fill="currentColor" className="ml-1" />}
+                  </button>
+                  <button className="text-white/20 hover:text-white transition-colors group">
+                    <ArrowLeft size={24} className="rotate-180 group-hover:translate-x-1 transition-transform" />
+                  </button>
+               </div>
+
+               <div className="flex flex-col gap-2.5 flex-1 min-w-0">
+                  <h4 className="text-[12px] font-black uppercase tracking-[0.2em] truncate text-white">
+                     {vaultAssets.find(a => a.fileUrl === currentAudioUrl)?.name || 'NO_SIGNAL_LOCKED'}
+                  </h4>
+                  <div className="flex items-center gap-4">
+                     <span className="text-[9px] font-black text-[#EF4444] uppercase tracking-[0.4em] animate-pulse">Live_Signal</span>
+                     <div className="flex-1 h-[2px] bg-white/5 rounded-full overflow-hidden">
+                        <motion.div 
+                          animate={{ width: playing ? ['10%', '70%', '30%', '90%', '50%'] : '0%' }}
+                          transition={{ duration: 0.8, repeat: Infinity, ease: 'linear' }}
+                          className="h-full bg-[#EF4444] shadow-[0_0_15px_rgba(239,68,68,1)]"
+                        />
+                     </div>
+                  </div>
+               </div>
+            </div>
+
+            {/* Central Timeline */}
+            <div className="flex-1 max-w-[900px] flex items-center gap-10 px-12">
+               <span className="text-[12px] font-black tabular-nums text-white/30 tracking-widest">{formatTime(currentTime)}</span>
+               <div className="flex-1 group relative py-6">
+                  <input 
+                    type="range" 
+                    min="0"
+                    max={duration || 100}
+                    value={currentTime}
+                    onChange={handleSeek}
+                    className="w-full h-[4px] bg-white/5 rounded-full appearance-none cursor-pointer focus:outline-none accent-[#EF4444] hover:bg-white/10 transition-all" 
+                  />
+                  <div className="absolute top-1/2 -translate-y-1/2 left-0 h-[4px] bg-[#EF4444] rounded-full pointer-events-none shadow-[0_0_10px_rgba(239,68,68,0.5)]" style={{ width: `${(currentTime / (duration || 1)) * 100}%` }} />
+               </div>
+               <span className="text-[12px] font-black tabular-nums text-white/30 tracking-widest">{formatTime(duration)}</span>
+            </div>
+
+            {/* Master Modulation Controls */}
+        </div>
       </div>
+
+      <HoldToConfirmButton 
+        onConfirm={() => navigate('/services')} 
+        disabled={!drilldownFolderId}
+      />
 
       {/* OVERLAY: MODALS */}
       <AnimatePresence>
@@ -806,9 +694,6 @@ export default function DemoDashboard() {
                                 </div>
                             </button>
                          ))}
-                         {vaultAssets.length === 0 && (
-                            <p className="text-[10px] font-black text-white/10 uppercase py-4">NO_ASSETS_FOUND</p>
-                         )}
                       </div>
                    </div>
                    <button onClick={handleSubmitOrder} className="w-full py-7 bg-[#EF4444] text-white font-black uppercase tracking-[0.5em] text-[13px] rounded-sm shadow-[0_25px_60px_rgba(239,68,68,0.4)] hover:brightness-125 active:scale-[0.97] transition-all flex items-center justify-center gap-4 border border-white/5">
@@ -831,7 +716,8 @@ export default function DemoDashboard() {
             </motion.div>
           </div>
         )}
-      </AnimatePresence>    </div>
+      </AnimatePresence>
+    </div>
   );
 }
 
@@ -869,7 +755,7 @@ function HoldToConfirmButton({ onConfirm, disabled }) {
   }, [holding, disabled, onConfirm]);
 
   return (
-    <div className="fixed bottom-10 right-10 z-[150] group pointer-events-auto">
+    <div className="fixed bottom-36 right-10 z-[150] group pointer-events-auto">
       <button 
         onMouseDown={() => setHolding(true)}
         onMouseUp={() => setHolding(false)}
