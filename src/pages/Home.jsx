@@ -7,6 +7,15 @@ import Button from '../components/ui/Button';
 export default function Home() {
   const navigate = useNavigate();
   const [hoveredBtn, setHoveredBtn] = useState(null);
+  const [scrolled, setScrolled] = useState(false);
+
+  React.useEffect(() => {
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 600);
+    };
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   const navItems = [
     { label: 'Services', path: '/services', id: 'services' },
@@ -53,8 +62,12 @@ export default function Home() {
           {/* Floating Glassmorphism Switch Nav */}
           <motion.div 
             initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 1, delay: 0.6, ease: [0.16, 1, 0.3, 1] }}
+            animate={{ 
+              opacity: scrolled ? 0 : 1, 
+              y: scrolled ? -20 : 0,
+              pointerEvents: scrolled ? 'none' : 'auto'
+            }}
+            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
             className="flex items-center gap-1 p-1 bg-white/[0.02] backdrop-blur-3xl border border-white/5 rounded-full shadow-[0_30px_100px_rgba(0,0,0,0.8)] relative"
           >
             {navItems.map((item) => (

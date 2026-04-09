@@ -11,7 +11,6 @@ import Register from './pages/Register';
 import Account from './pages/Account';
 import Admin from './pages/Admin';
 import Order from './pages/Order';
-import MixMyTrack from './pages/MixMyTrack';
 import Portfolio from './pages/Portfolio';
 import Contact from './pages/Contact';
 import DemoDashboard from './pages/DemoDashboard';
@@ -21,23 +20,6 @@ function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
   if (loading) return null;
   if (!user) return <Navigate to="/login" replace />;
-  return children;
-}
-
-// ─── Paid Access Guard (THE GATEKEEPER) ───────────────────────
-function PaidRoute({ children }) {
-  const { user, profile, loading } = useAuth();
-  if (loading) return null;
-  if (!user) return <Navigate to="/login" replace />;
-  
-  // Admins always have access. Clients must have hasPaidMixMaster: true
-  const isPaid = profile?.hasPaidMixMaster === true;
-  const isAdmin = profile?.role === 'admin';
-  
-  if (!isPaid && !isAdmin) {
-    return <Navigate to="/mix-master" replace />;
-  }
-  
   return children;
 }
 
@@ -64,11 +46,10 @@ function AppRoutes() {
           <Route path="/login"         element={<Login />} />
           <Route path="/register"      element={<Register />} />
           
-          <Route path="/dashboard"     element={<PaidRoute><DemoDashboard /></PaidRoute>} />
+          <Route path="/dashboard"     element={<ProtectedRoute><DemoDashboard /></ProtectedRoute>} />
           <Route path="/account"       element={<ProtectedRoute><Account /></ProtectedRoute>} />
           <Route path="/admin"         element={<AdminRoute><Admin /></AdminRoute>} />
           <Route path="/order"         element={<ProtectedRoute><Order /></ProtectedRoute>} />
-          <Route path="/mix-master"    element={<MixMyTrack />} />
           <Route path="/portfolio"     element={<Portfolio />} />
           <Route path="/contact"       element={<Contact />} />
           

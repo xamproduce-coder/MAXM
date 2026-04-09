@@ -192,6 +192,14 @@ export async function updateFolderName(folderId, newName) {
 }
 
 /**
+ * Updates a vault folder's metadata (e.g. notes).
+ */
+export async function updateVaultFolder(folderId, data) {
+  const folderRef = doc(db, 'vault_folders', folderId);
+  return await setDoc(folderRef, { ...data, updatedAt: serverTimestamp() }, { merge: true });
+}
+
+/**
  * Saves metadata for files uploaded to Storage into Firestore.
  */
 export async function saveAssetMetadata(userId, assetData) {
